@@ -5,7 +5,7 @@ members = ["uniffi-bindgen"]
 
 [workspace.dependencies]
 # Exact, so the bindgen binary and the runtime it generates against never drift.
-uniffi = "=0.32.2"
+uniffi = "=0.33.0"
 
 [package]
 name = "engine"
