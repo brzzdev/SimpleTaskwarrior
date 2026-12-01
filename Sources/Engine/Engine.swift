@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -785,7 +807,7 @@ public func FfiConverterTypeEngineHandle_lift(_ handle: UInt64) throws -> Engine
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeEngineHandle_lower(_ value: EngineHandle) -> UInt64 {
+@Sendable public func FfiConverterTypeEngineHandle_lower(_ value: EngineHandle) -> UInt64 {
     return FfiConverterTypeEngineHandle.lower(value)
 }
 
@@ -845,7 +867,7 @@ public func FfiConverterTypeDatabaseIdentity_lift(_ buf: RustBuffer) throws -> D
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDatabaseIdentity_lower(_ value: DatabaseIdentity) -> RustBuffer {
+@Sendable public func FfiConverterTypeDatabaseIdentity_lower(_ value: DatabaseIdentity) -> RustBuffer {
     return FfiConverterTypeDatabaseIdentity.lower(value)
 }
 
@@ -907,7 +929,7 @@ public func FfiConverterTypeExpectation_lift(_ buf: RustBuffer) throws -> Expect
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExpectation_lower(_ value: Expectation) -> RustBuffer {
+@Sendable public func FfiConverterTypeExpectation_lower(_ value: Expectation) -> RustBuffer {
     return FfiConverterTypeExpectation.lower(value)
 }
 
@@ -968,7 +990,7 @@ public func FfiConverterTypeSnapshot_lift(_ buf: RustBuffer) throws -> Snapshot 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSnapshot_lower(_ value: Snapshot) -> RustBuffer {
+@Sendable public func FfiConverterTypeSnapshot_lower(_ value: Snapshot) -> RustBuffer {
     return FfiConverterTypeSnapshot.lower(value)
 }
 
@@ -1025,7 +1047,7 @@ public func FfiConverterTypeTaskProperties_lift(_ buf: RustBuffer) throws -> Tas
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTaskProperties_lower(_ value: TaskProperties) -> RustBuffer {
+@Sendable public func FfiConverterTypeTaskProperties_lower(_ value: TaskProperties) -> RustBuffer {
     return FfiConverterTypeTaskProperties.lower(value)
 }
 
@@ -1079,7 +1101,7 @@ public func FfiConverterTypeWorkingSetEntry_lift(_ buf: RustBuffer) throws -> Wo
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWorkingSetEntry_lower(_ value: WorkingSetEntry) -> RustBuffer {
+@Sendable public func FfiConverterTypeWorkingSetEntry_lower(_ value: WorkingSetEntry) -> RustBuffer {
     return FfiConverterTypeWorkingSetEntry.lower(value)
 }
 
@@ -1158,7 +1180,7 @@ public func FfiConverterTypeApplyOutcome_lift(_ buf: RustBuffer) throws -> Apply
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeApplyOutcome_lower(_ value: ApplyOutcome) -> RustBuffer {
+@Sendable public func FfiConverterTypeApplyOutcome_lower(_ value: ApplyOutcome) -> RustBuffer {
     return FfiConverterTypeApplyOutcome.lower(value)
 }
 
@@ -1282,7 +1304,7 @@ public func FfiConverterTypeEngineError_lift(_ buf: RustBuffer) throws -> Engine
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeEngineError_lower(_ value: EngineError) -> RustBuffer {
+@Sendable public func FfiConverterTypeEngineError_lower(_ value: EngineError) -> RustBuffer {
     return FfiConverterTypeEngineError.lower(value)
 }
 
@@ -1380,7 +1402,7 @@ public func FfiConverterTypePlannedOperation_lift(_ buf: RustBuffer) throws -> P
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypePlannedOperation_lower(_ value: PlannedOperation) -> RustBuffer {
+@Sendable public func FfiConverterTypePlannedOperation_lower(_ value: PlannedOperation) -> RustBuffer {
     return FfiConverterTypePlannedOperation.lower(value)
 }
 
@@ -1460,7 +1482,7 @@ public func FfiConverterTypeStatus_lift(_ buf: RustBuffer) throws -> Status {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeStatus_lower(_ value: Status) -> RustBuffer {
+@Sendable public func FfiConverterTypeStatus_lower(_ value: Status) -> RustBuffer {
     return FfiConverterTypeStatus.lower(value)
 }
 
@@ -1560,7 +1582,7 @@ public func FfiConverterTypeUndoOperation_lift(_ buf: RustBuffer) throws -> Undo
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUndoOperation_lower(_ value: UndoOperation) -> RustBuffer {
+@Sendable public func FfiConverterTypeUndoOperation_lower(_ value: UndoOperation) -> RustBuffer {
     return FfiConverterTypeUndoOperation.lower(value)
 }
 
@@ -1636,7 +1658,7 @@ public func FfiConverterTypeUndoOutcome_lift(_ buf: RustBuffer) throws -> UndoOu
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUndoOutcome_lower(_ value: UndoOutcome) -> RustBuffer {
+@Sendable public func FfiConverterTypeUndoOutcome_lower(_ value: UndoOutcome) -> RustBuffer {
     return FfiConverterTypeUndoOutcome.lower(value)
 }
 
@@ -1886,31 +1908,31 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_engine_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_engine_checksum_func_database_identity() != 30517) {
+    if (uniffi_engine_checksum_func_database_identity() != 44335) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_engine_checksum_method_enginehandle_apply() != 27128) {
+    if (uniffi_engine_checksum_method_enginehandle_apply() != 39364) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_engine_checksum_method_enginehandle_commit_reversed_operations() != 3371) {
+    if (uniffi_engine_checksum_method_enginehandle_commit_reversed_operations() != 44086) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_engine_checksum_method_enginehandle_data_version() != 28298) {
+    if (uniffi_engine_checksum_method_enginehandle_data_version() != 32920) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_engine_checksum_method_enginehandle_get_undo_operations() != 37065) {
+    if (uniffi_engine_checksum_method_enginehandle_get_undo_operations() != 16689) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_engine_checksum_method_enginehandle_snapshot() != 63241) {
+    if (uniffi_engine_checksum_method_enginehandle_snapshot() != 8037) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_engine_checksum_constructor_enginehandle_open() != 52432) {
+    if (uniffi_engine_checksum_constructor_enginehandle_open() != 39750) {
         return InitializationResult.apiChecksumMismatch
     }
 
