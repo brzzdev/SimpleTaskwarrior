@@ -22,7 +22,7 @@ const DATABASE_FILE: &str = "taskchampion.sqlite3";
 /// How many times a snapshot is retried while the CLI keeps committing under it.
 const SNAPSHOT_ATTEMPTS: usize = 5;
 
-/// The schema major version TaskChampion 3.1 reads. TaskChampion refuses a newer major itself, but
+/// The schema major version TaskChampion 3.2 reads. TaskChampion refuses a newer major itself, but
 /// with an untyped error; gating first lets the app say why.
 const SUPPORTED_SCHEMA_MAJOR: u32 = 0;
 
