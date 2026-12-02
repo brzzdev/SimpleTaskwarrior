@@ -4,7 +4,7 @@ import Taskrc
 import Testing
 import TestSupport
 
-/// Checked against what `task` 3.5 stores for each input `just fixtures` records.
+/// Checked against what `task` 3.6 stores for each input `just fixtures` records.
 struct DateInputTests {
 	/// Inputs `task` resolves that the app refuses, as `DateFixtures/README.md` records.
 	static let departures: [String: DateInputError] = [

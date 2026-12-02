@@ -4,7 +4,7 @@ import Taskrc
 import Testing
 import TestSupport
 
-/// Checked against what `task` 3.5 writes for each case `just fixtures` records.
+/// Checked against what `task` 3.6 writes for each case `just fixtures` records.
 struct WritePlannerTests {
 	/// The app's action for each recorded write, by fixture and case.
 	static let actions: [String: @Sendable (Recording) throws -> WriteAction] = [

@@ -2,7 +2,7 @@
 public import Foundation
 public import Taskrc
 
-/// A task decoded from the properties TaskChampion stores, as `task` 3.5 reads them.
+/// A task decoded from the properties TaskChampion stores, as `task` 3.6 reads them.
 public struct Task: Equatable, Identifiable, Sendable {
 	public var annotations: [Annotation] = []
 	/// The tasks this one depends on, from its `dep_<uuid>` keys.

@@ -1,69 +1,69 @@
 {
 	"after": {
-		"5088debc-917c-485c-83ef-40b9d0dad7ea": {
+		"7e706b43-3823-47e3-9c5e-3af83284e6f3": {
 			"description": "Alpha",
 			"due": "1893456000",
-			"entry": "1790777722",
+			"entry": "1796210850",
 			"imask": "0",
-			"modified": "1790777722",
-			"parent": "dea3aad5-7d1d-4338-9ad4-217ede01662c",
+			"modified": "1796210850",
+			"parent": "d6a3f267-3e57-4184-b480-cabe5c5eabba",
 			"recur": "weekly",
 			"rtype": "periodic",
-			"start": "1790777722",
+			"start": "1796210850",
 			"status": "pending"
 		},
-		"dea3aad5-7d1d-4338-9ad4-217ede01662c": {
+		"d6a3f267-3e57-4184-b480-cabe5c5eabba": {
 			"description": "Alpha",
 			"due": "1893456000",
-			"entry": "1790777722",
+			"entry": "1796210850",
 			"mask": "-",
-			"modified": "1790777722",
+			"modified": "1796210850",
 			"recur": "weekly",
 			"rtype": "periodic",
 			"status": "recurring"
 		}
 	},
 	"before": {
-		"5088debc-917c-485c-83ef-40b9d0dad7ea": {
+		"7e706b43-3823-47e3-9c5e-3af83284e6f3": {
 			"description": "Alpha",
 			"due": "1893456000",
-			"entry": "1790777722",
+			"entry": "1796210850",
 			"imask": "0",
-			"modified": "1790777722",
-			"parent": "dea3aad5-7d1d-4338-9ad4-217ede01662c",
+			"modified": "1796210850",
+			"parent": "d6a3f267-3e57-4184-b480-cabe5c5eabba",
 			"recur": "weekly",
 			"rtype": "periodic",
 			"status": "pending"
 		},
-		"dea3aad5-7d1d-4338-9ad4-217ede01662c": {
+		"d6a3f267-3e57-4184-b480-cabe5c5eabba": {
 			"description": "Alpha",
 			"due": "1893456000",
-			"entry": "1790777722",
+			"entry": "1796210850",
 			"mask": "-",
-			"modified": "1790777722",
+			"modified": "1796210850",
 			"recur": "weekly",
 			"rtype": "periodic",
 			"status": "recurring"
 		}
 	},
-	"now": 1790777722,
+	"now": 1796210850,
 	"operations": [
 		{
 			"Update": {
-				"old_value": "1790777722",
+				"old_value": "1796210850",
 				"property": "modified",
-				"timestamp": "2026-09-30T14:15:22.325889Z",
-				"uuid": "5088debc-917c-485c-83ef-40b9d0dad7ea",
-				"value": "1790777722"
+				"timestamp": "2026-12-02T11:27:30.506377Z",
+				"uuid": "7e706b43-3823-47e3-9c5e-3af83284e6f3",
+				"value": "1796210850"
 			}
 		},
 		{
 			"Update": {
 				"old_value": null,
 				"property": "start",
-				"timestamp": "2026-09-30T14:15:22.325889Z",
-				"uuid": "5088debc-917c-485c-83ef-40b9d0dad7ea",
-				"value": "1790777722"
+				"timestamp": "2026-12-02T11:27:30.506377Z",
+				"uuid": "7e706b43-3823-47e3-9c5e-3af83284e6f3",
+				"value": "1796210850"
 			}
 		}
 	]

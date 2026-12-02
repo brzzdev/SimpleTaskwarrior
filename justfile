@@ -30,7 +30,7 @@ derived_data := ".build/xcode"
 source_packages := derived_data / "SourcePackages"
 sparkle_bin := source_packages / "artifacts/sparkle/Sparkle/bin"
 # The `task` the fixtures are recorded from and the contract is with.
-task_version := "3.5.0"
+task_version := "3.6.0"
 releases_url := "https://github.com/brzzdev/SimpleTaskwarrior/releases"
 # Repo-scoped because a path shared across repos lets two checkouts on different
 # config revisions fight over one file, each overwriting the other's mid-commit.
@@ -128,7 +128,7 @@ ensure-generated: engine
 #
 # Each write fixture's `cases.sh` runs one write per case, which
 # `WritePlannerTests` plans against what `task` committed for it.
-# Record the golden Taskrc, Models, write and date input fixtures from real `task` 3.5
+# Record the golden Taskrc, Models, write and date input fixtures from real `task` 3.6
 fixtures:
 	#!/usr/bin/env bash
 	set -euo pipefail

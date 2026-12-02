@@ -73,7 +73,7 @@ final class CLIContractTests: Sendable {
 		// keep it going for seconds, well past the up to 500 ms the app takes to see it start.
 		// It can't hold the lock past the 5 s the app waits, so the app's busy failure is out of
 		// the contract's reach.
-		let imported = (1 ... 500).map { ["description": "Imported \($0)"] }
+		let imported = (1 ... 1_500).map { ["description": "Imported \($0)"] }
 		// The seed and the import.
 		let total = imported.count + 1
 		let file = directory.appending(path: "import.json")

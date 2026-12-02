@@ -1,38 +1,38 @@
 {
 	"after": {
-		"ed886aa7-7ba5-44eb-a548-5859d3be1f0b": {
-			"annotation_1790458198": "Note",
+		"63d8a2ae-76c1-4a10-8370-ee347a711693": {
+			"annotation_1796210843": "Note",
 			"description": "Alpha",
-			"entry": "1790458198",
-			"modified": "1790458198",
+			"entry": "1796210843",
+			"modified": "1796210843",
 			"status": "pending"
 		}
 	},
 	"before": {
-		"ed886aa7-7ba5-44eb-a548-5859d3be1f0b": {
+		"63d8a2ae-76c1-4a10-8370-ee347a711693": {
 			"description": "Alpha",
-			"entry": "1790458198",
-			"modified": "1790458198",
+			"entry": "1796210843",
+			"modified": "1796210843",
 			"status": "pending"
 		}
 	},
-	"now": 1790458198,
+	"now": 1796210843,
 	"operations": [
 		{
 			"Update": {
-				"old_value": "1790458198",
+				"old_value": "1796210843",
 				"property": "modified",
-				"timestamp": "2026-09-26T21:29:58.382436Z",
-				"uuid": "ed886aa7-7ba5-44eb-a548-5859d3be1f0b",
-				"value": "1790458198"
+				"timestamp": "2026-12-02T11:27:23.156995Z",
+				"uuid": "63d8a2ae-76c1-4a10-8370-ee347a711693",
+				"value": "1796210843"
 			}
 		},
 		{
 			"Update": {
 				"old_value": null,
-				"property": "annotation_1790458198",
-				"timestamp": "2026-09-26T21:29:58.382437Z",
-				"uuid": "ed886aa7-7ba5-44eb-a548-5859d3be1f0b",
+				"property": "annotation_1796210843",
+				"timestamp": "2026-12-02T11:27:23.156996Z",
+				"uuid": "63d8a2ae-76c1-4a10-8370-ee347a711693",
 				"value": "Note"
 			}
 		}

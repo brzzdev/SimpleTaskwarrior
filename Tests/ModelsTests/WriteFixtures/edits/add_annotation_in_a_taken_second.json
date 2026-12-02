@@ -1,40 +1,40 @@
 {
 	"after": {
-		"322e76cf-6611-4119-bace-22d1f080aceb": {
-			"annotation_1790440073": "First",
-			"annotation_1790440074": "Second",
+		"192f2477-95be-4d30-866a-35baa61f07d5": {
+			"annotation_1796210842": "First",
+			"annotation_1796210843": "Second",
 			"description": "Alpha",
-			"entry": "1790440073",
-			"modified": "1790440073",
+			"entry": "1796210842",
+			"modified": "1796210842",
 			"status": "pending"
 		}
 	},
 	"before": {
-		"322e76cf-6611-4119-bace-22d1f080aceb": {
-			"annotation_1790440073": "First",
+		"192f2477-95be-4d30-866a-35baa61f07d5": {
+			"annotation_1796210842": "First",
 			"description": "Alpha",
-			"entry": "1790440073",
-			"modified": "1790440073",
+			"entry": "1796210842",
+			"modified": "1796210842",
 			"status": "pending"
 		}
 	},
-	"now": 1790440073,
+	"now": 1796210842,
 	"operations": [
 		{
 			"Update": {
-				"old_value": "1790440073",
+				"old_value": "1796210842",
 				"property": "modified",
-				"timestamp": "2026-09-26T16:27:53.491478Z",
-				"uuid": "322e76cf-6611-4119-bace-22d1f080aceb",
-				"value": "1790440073"
+				"timestamp": "2026-12-02T11:27:22.800753Z",
+				"uuid": "192f2477-95be-4d30-866a-35baa61f07d5",
+				"value": "1796210842"
 			}
 		},
 		{
 			"Update": {
 				"old_value": null,
-				"property": "annotation_1790440074",
-				"timestamp": "2026-09-26T16:27:53.491478Z",
-				"uuid": "322e76cf-6611-4119-bace-22d1f080aceb",
+				"property": "annotation_1796210843",
+				"timestamp": "2026-12-02T11:27:22.800753Z",
+				"uuid": "192f2477-95be-4d30-866a-35baa61f07d5",
 				"value": "Second"
 			}
 		}

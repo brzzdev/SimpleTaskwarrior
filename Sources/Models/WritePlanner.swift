@@ -1,7 +1,7 @@
 public import Foundation
 public import Taskrc
 
-/// Turns a user action into the property operations `task` 3.5 would have written for it, plus the
+/// Turns a user action into the property operations `task` 3.6 would have written for it, plus the
 /// expectations the engine checks before committing them as one Undo point.
 ///
 /// A plan changes only what differs from the snapshot, so re-planning an action that already

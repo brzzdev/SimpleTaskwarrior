@@ -15,7 +15,7 @@ Two drivers, both run from the repo root:
   click on an inactive window, or a panel's own UI. Tell Paul first: it takes over his cursor and
   keyboard.
 
-`task` 3.5.0 must be on PATH (`brew install task`) for the fixture.
+`task` 3.6.0 must be on PATH (`brew install task`) for the fixture.
 
 ## Run headless
 
