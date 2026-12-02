@@ -1,4 +1,4 @@
-// libshared's `Datetime` input parsing, as `task` 3.5 configures it, without the holidays.
+// libshared's `Datetime` input parsing, as `task` 3.6 configures it, without the holidays.
 import Foundation
 
 /// TW's range for a stored date: 1980-01-01T00:00:00Z up to 9999-12-31T23:59:59 AoE.
@@ -121,6 +121,14 @@ struct Datetime {
 		}
 	}
 
+	/// How the input fared against the Taskrc's `dateformat`.
+	private enum FormatMatch {
+		/// A 12-hour clock's hour with no AM or PM, which no other reading may take instead.
+		case ambiguous
+		case matched
+		case unmatched
+	}
+
 	let clock: WallClock
 	let settings: Settings
 
@@ -158,9 +166,16 @@ struct Datetime {
 		}
 
 		// A formatted date that fails validation leaves the cursor where it stopped.
-		if parseFormatted(&pig, format: Array(format.utf8)), validate() {
+		switch parseFormatted(&pig, format: Array(format.utf8)) {
+		case .ambiguous:
+			return nil
+
+		case .matched where validate():
 			resolve()
 			return pig.cursor
+
+		case .matched, .unmatched:
+			break
 		}
 
 		if
@@ -184,9 +199,9 @@ struct Datetime {
 		return nil
 	}
 
-	private mutating func parseFormatted(_ pig: inout Pig, format: [UInt8]) -> Bool {
+	private mutating func parseFormatted(_ pig: inout Pig, format: [UInt8]) -> FormatMatch {
 		guard !format.isEmpty else {
-			return false
+			return .unmatched
 		}
 		let checkpoint = pig.cursor
 		var month = -1
@@ -195,6 +210,8 @@ struct Datetime {
 		var hour = -1
 		var minute = -1
 		var second = -1
+		var isPM: Bool?
+		var isTwelveHour = false
 
 		for (index, specifier) in format.enumerated() {
 			let parsed: Bool
@@ -222,6 +239,25 @@ struct Datetime {
 
 			case "H":
 				parsed = pig.getDigits(count: 2).map { hour = $0 } != nil
+
+			case "i":
+				isTwelveHour = true
+				parsed = pig.getVariableDigits(into: &hour, tensFrom: 1 ... 1) && (1 ... 12).contains(hour)
+
+			case "I":
+				isTwelveHour = true
+				parsed = pig.getDigits(count: 2, in: 1 ... 12).map { hour = $0 } != nil
+
+			case "p":
+				let designator: Bool? =
+					if pig.skipLiteral("am", ignoringCase: true) {
+						false
+					} else if pig.skipLiteral("pm", ignoringCase: true) {
+						true
+					} else {
+						nil
+					}
+				parsed = designator.map { isPM = $0 } != nil
 
 			case "n":
 				parsed = pig.getVariableDigits(into: &minute, tensFrom: 0 ... 5)
@@ -274,14 +310,14 @@ struct Datetime {
 			}
 			guard parsed else {
 				pig.cursor = checkpoint
-				return false
+				return .unmatched
 			}
 		}
 
 		// A format of `Y-M-D` mustn't match the start of `Y-M-DTH:N:SZ`.
 		guard pig.isAtEnd || isWhitespace(pig.peek()) else {
 			pig.cursor = checkpoint
-			return false
+			return .unmatched
 		}
 
 		// Missing values are filled in from the current date, down to the first one given.
@@ -305,11 +341,25 @@ struct Datetime {
 			}
 		}
 
+		hour = max(hour, 0)
+		if isTwelveHour, isPM == nil {
+			pig.cursor = checkpoint
+			return .ambiguous
+		}
+		if let isPM {
+			guard (1 ... 12).contains(hour) else {
+				pig.cursor = checkpoint
+				return .unmatched
+			}
+			// 12 AM is midnight and 12 PM noon.
+			hour = hour % 12 + (isPM ? 12 : 0)
+		}
+
 		self.year = year
 		self.month = month == -1 ? 1 : month
 		self.day = day == -1 ? 1 : day
-		seconds = max(hour, 0) * secondsPerHour + max(minute, 0) * secondsPerMinute + max(second, 0)
-		return true
+		seconds = hour * secondsPerHour + max(minute, 0) * secondsPerMinute + max(second, 0)
+		return .matched
 	}
 
 	/// `named`, and the holidays, which throw.

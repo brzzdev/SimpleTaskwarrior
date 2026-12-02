@@ -95,11 +95,13 @@ struct Pig {
 		return cursor > start
 	}
 
-	mutating func skipLiteral(_ literal: String) -> Bool {
-		guard remainder.starts(with: literal.utf8) else {
+	/// Skips `literal` whole, or nothing. `ignoringCase` lowercases the text, not `literal`.
+	mutating func skipLiteral(_ literal: String, ignoringCase: Bool = false) -> Bool {
+		let checkpoint = cursor
+		guard skipPartial(literal, ignoringCase: ignoringCase) == literal.utf8.count else {
+			cursor = checkpoint
 			return false
 		}
-		cursor += literal.utf8.count
 		return true
 	}
 

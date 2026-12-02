@@ -1,7 +1,7 @@
 public import Foundation
 public import Taskrc
 
-/// Reads dates and durations typed in Taskwarrior's own syntax, as `task` 3.5 reads an attribute
+/// Reads dates and durations typed in Taskwarrior's own syntax, as `task` 3.6 reads an attribute
 /// value: ISO 8601, the Taskrc's `dateformat`, epochs, names such as `eow` or `monday`, and
 /// arithmetic such as `due-1wk`, in one time zone.
 ///
