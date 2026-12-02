@@ -81,6 +81,17 @@ jobs:
             exit 1
           fi
 
+      # Generating resolves the packages, rewriting stale pins through the workspace's symlink.
+      - name: Check package pins
+        if: '!cancelled()'
+        run: |
+          just --no-deps generate
+          if [ -n "$(git status --porcelain -- .package.resolved)" ]; then
+            git diff -- .package.resolved
+            echo "::error::The package pins are stale: run \`just build\` and commit \`.package.resolved\`."
+            exit 1
+          fi
+
       - name: Test engine
         if: '!cancelled()'
         run: just engine-test
