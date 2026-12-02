@@ -28,7 +28,15 @@ struct DateInputTests {
 		"until": .text(""),
 	]
 
-	@Test(arguments: ["custom", "default", "noiso"])
+	@Test(arguments: [
+		"custom",
+		"default",
+		"meridiemonly",
+		"noiso",
+		"nomeridiem",
+		"twelvehour",
+		"twelvehourvariable",
+	])
 	func `inputs match task`(fixture: String) throws {
 		let directory = try #require(Bundle.module.url(forResource: "DateFixtures", withExtension: nil))
 			.appending(path: fixture)

@@ -1,4 +1,4 @@
-// The part of TW's `Lexer`, `Eval` and `Variant` that `task` 3.5 runs a date or duration value
+// The part of TW's `Lexer`, `Eval` and `Variant` that `task` 3.6 runs a date or duration value
 // through: arithmetic on dates, durations, numbers and text, with the task's attributes as
 // operands.
 import Foundation

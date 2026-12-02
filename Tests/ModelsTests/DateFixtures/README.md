@@ -15,6 +15,3 @@ from the CLI:
 - **UDA defaults.** A date or duration `uda.<name>.default`, such as `tomorrow`, resolves to a real
   value when a task is created. The CLI stores the text, which `task export` then drops. The write
   fixtures cover this (`../WriteFixtures/README.md`), since the planner applies defaults.
-- **12-hour times.** Not ported yet: `task` 3.6 reads `i` and `I` in a `dateformat` as a 12-hour
-  clock's hour and `p` as AM or PM, where the app, like `task` 3.5, reads them as literal letters. No
-  fixture's `dateformat` uses them.
