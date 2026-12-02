@@ -20,6 +20,9 @@ private let holidayNames = [
 	"pentecost",
 ]
 
+/// The hours of a 12-hour clock, which `i`, `I` and `p` in a `dateformat` read.
+private let twelveHourClock = 1 ... 12
+
 private let monthNames = [
 	"january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
 	"november", "december",
@@ -247,11 +250,12 @@ struct Datetime {
 
 			case "i":
 				isTwelveHour = true
-				parsed = pig.getVariableDigits(into: &hour, tensFrom: 1 ... 1) && (1 ... 12).contains(hour)
+				parsed = pig.getVariableDigits(into: &hour, tensFrom: 1 ... 1)
+					&& twelveHourClock.contains(hour)
 
 			case "I":
 				isTwelveHour = true
-				parsed = pig.getDigits(count: 2, in: 1 ... 12).map { hour = $0 } != nil
+				parsed = pig.getDigits(count: 2, in: twelveHourClock).map { hour = $0 } != nil
 
 			case "p":
 				meridiem =
@@ -352,7 +356,7 @@ struct Datetime {
 			return .ambiguous
 		}
 		if let meridiem {
-			guard (1 ... 12).contains(hour) else {
+			guard twelveHourClock.contains(hour) else {
 				pig.cursor = checkpoint
 				return .unmatched
 			}
