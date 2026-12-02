@@ -129,6 +129,11 @@ struct Datetime {
 		case unmatched
 	}
 
+	private enum Meridiem {
+		case am
+		case pm
+	}
+
 	let clock: WallClock
 	let settings: Settings
 
@@ -210,7 +215,7 @@ struct Datetime {
 		var hour = -1
 		var minute = -1
 		var second = -1
-		var isPM: Bool?
+		var meridiem: Meridiem?
 		var isTwelveHour = false
 
 		for (index, specifier) in format.enumerated() {
@@ -249,15 +254,15 @@ struct Datetime {
 				parsed = pig.getDigits(count: 2, in: 1 ... 12).map { hour = $0 } != nil
 
 			case "p":
-				let designator: Bool? =
+				meridiem =
 					if pig.skipLiteral("am", ignoringCase: true) {
-						false
+						.am
 					} else if pig.skipLiteral("pm", ignoringCase: true) {
-						true
+						.pm
 					} else {
 						nil
 					}
-				parsed = designator.map { isPM = $0 } != nil
+				parsed = meridiem != nil
 
 			case "n":
 				parsed = pig.getVariableDigits(into: &minute, tensFrom: 0 ... 5)
@@ -342,17 +347,17 @@ struct Datetime {
 		}
 
 		hour = max(hour, 0)
-		if isTwelveHour, isPM == nil {
+		if isTwelveHour, meridiem == nil {
 			pig.cursor = checkpoint
 			return .ambiguous
 		}
-		if let isPM {
+		if let meridiem {
 			guard (1 ... 12).contains(hour) else {
 				pig.cursor = checkpoint
 				return .unmatched
 			}
 			// 12 AM is midnight and 12 PM noon.
-			hour = hour % 12 + (isPM ? 12 : 0)
+			hour = hour % 12 + (meridiem == .pm ? 12 : 0)
 		}
 
 		self.year = year
