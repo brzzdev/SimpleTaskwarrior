@@ -103,3 +103,14 @@ jobs:
           name: snapshots
           path: Tests/**/__Snapshots__
           if-no-files-found: ignore
+
+      # Renovate raises a `from:` in Package.swift but leaves Tuist's `.package.resolved` alone, so the
+      # build re-resolves and rewrites it through the workspace's symlink.
+      - name: Check package pins
+        if: '!cancelled()'
+        run: |
+          if [ -n "$(git status --porcelain -- .package.resolved)" ]; then
+            git diff -- .package.resolved
+            echo "::error::The package pins are stale: run \`just build\` and commit \`.package.resolved\`."
+            exit 1
+          fi
