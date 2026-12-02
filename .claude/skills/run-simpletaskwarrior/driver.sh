@@ -64,7 +64,7 @@ fixture)
 	cat >"$dir/taskrc" <<-EOF
 		data.location=$dir/replica
 		confirmation=off
-		news.version=3.5.0
+		news.version=3.6.0
 		uda.size.type=string
 		uda.size.label=Size
 		uda.size.values=S,M,L

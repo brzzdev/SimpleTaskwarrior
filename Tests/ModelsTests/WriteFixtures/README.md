@@ -2,7 +2,7 @@
 
 `just fixtures` runs each `case_<name>` in a fixture's `cases.sh` against a fresh Replica under that
 fixture's `taskrc`, and records `<name>.json`: the second it ran in, every task's properties before
-and after the write, and the operations `task` 3.5 committed for it. `WritePlannerTests` plans the
+and after the write, and the operations `task` 3.6 committed for it. `WritePlannerTests` plans the
 same write and expects the same changes, with `status` last, except where the app departs from the
 CLI on purpose:
 

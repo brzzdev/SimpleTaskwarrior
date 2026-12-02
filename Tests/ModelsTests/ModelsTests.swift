@@ -4,7 +4,7 @@ import Taskrc
 import Testing
 import TestSupport
 
-/// Checked against what `task` 3.5 reports for the Replicas `just fixtures` records.
+/// Checked against what `task` 3.6 reports for the Replicas `just fixtures` records.
 struct ModelsTests {
 	static let fixtures = ["inherit", "urgency"]
 

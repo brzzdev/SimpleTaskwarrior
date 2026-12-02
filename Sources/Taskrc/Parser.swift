@@ -1,4 +1,4 @@
-/// The theme and holiday files TW 3.5 installs in its share directory, the last place it looks for
+/// The theme and holiday files TW 3.6 installs in its share directory, the last place it looks for
 /// a relative include. The app doesn't know where TW is installed, and they set nothing that
 /// changes tasks.
 private let bundledFiles: Set = [
@@ -102,7 +102,7 @@ extension Substring.UnicodeScalarView {
 	}
 }
 
-/// libshared's `Configuration::parse`, `Path::expand` and `json::decode`, at the commit TW 3.5
+/// libshared's `Configuration::parse`, `Path::expand` and `json::decode`, at the commit TW 3.6
 /// pins.
 struct Parser {
 	var entries: [String: Entry] = [:]

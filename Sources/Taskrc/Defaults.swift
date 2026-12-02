@@ -1,4 +1,4 @@
-// Taskwarrior 3.5's compiled-in `configurationDefaults` (`src/Context.cpp`), which it parses before
+// Taskwarrior 3.6's compiled-in `configurationDefaults` (`src/Context.cpp`), which it parses before
 // the Taskrc. Comments and alignment are stripped; the parser drops them anyway.
 let taskwarriorDefaults = #"""
 	data.location=~/.task

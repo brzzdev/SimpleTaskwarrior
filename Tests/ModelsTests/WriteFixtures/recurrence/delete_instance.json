@@ -1,95 +1,95 @@
 {
 	"after": {
-		"066f3703-b357-477a-acf0-330b291b4b2a": {
+		"4cc56bf2-4712-4217-859e-f86680dfa3f7": {
 			"description": "Alpha",
 			"due": "1893456000",
-			"end": "1790777088",
-			"entry": "1790777088",
+			"end": "1796210849",
+			"entry": "1796210849",
 			"imask": "0",
-			"modified": "1790777088",
-			"parent": "f408ac6f-f0bd-4a74-8b93-cc98b53bbaa1",
+			"modified": "1796210849",
+			"parent": "99032596-3ff7-4bd9-9c82-fc6e791f111a",
 			"recur": "weekly",
 			"rtype": "periodic",
 			"status": "deleted"
 		},
-		"f408ac6f-f0bd-4a74-8b93-cc98b53bbaa1": {
+		"99032596-3ff7-4bd9-9c82-fc6e791f111a": {
 			"description": "Alpha",
 			"due": "1893456000",
-			"entry": "1790777088",
+			"entry": "1796210849",
 			"mask": "X",
-			"modified": "1790777088",
+			"modified": "1796210849",
 			"recur": "weekly",
 			"rtype": "periodic",
 			"status": "recurring"
 		}
 	},
 	"before": {
-		"066f3703-b357-477a-acf0-330b291b4b2a": {
+		"4cc56bf2-4712-4217-859e-f86680dfa3f7": {
 			"description": "Alpha",
 			"due": "1893456000",
-			"entry": "1790777088",
+			"entry": "1796210849",
 			"imask": "0",
-			"modified": "1790777088",
-			"parent": "f408ac6f-f0bd-4a74-8b93-cc98b53bbaa1",
+			"modified": "1796210849",
+			"parent": "99032596-3ff7-4bd9-9c82-fc6e791f111a",
 			"recur": "weekly",
 			"rtype": "periodic",
 			"status": "pending"
 		},
-		"f408ac6f-f0bd-4a74-8b93-cc98b53bbaa1": {
+		"99032596-3ff7-4bd9-9c82-fc6e791f111a": {
 			"description": "Alpha",
 			"due": "1893456000",
-			"entry": "1790777088",
+			"entry": "1796210849",
 			"mask": "-",
-			"modified": "1790777088",
+			"modified": "1796210849",
 			"recur": "weekly",
 			"rtype": "periodic",
 			"status": "recurring"
 		}
 	},
-	"now": 1790777088,
+	"now": 1796210849,
 	"operations": [
 		{
 			"Update": {
-				"old_value": "1790777088",
+				"old_value": "1796210849",
 				"property": "modified",
-				"timestamp": "2026-09-30T14:04:48.435841Z",
-				"uuid": "f408ac6f-f0bd-4a74-8b93-cc98b53bbaa1",
-				"value": "1790777088"
+				"timestamp": "2026-12-02T11:27:29.231673Z",
+				"uuid": "99032596-3ff7-4bd9-9c82-fc6e791f111a",
+				"value": "1796210849"
 			}
 		},
 		{
 			"Update": {
 				"old_value": "-",
 				"property": "mask",
-				"timestamp": "2026-09-30T14:04:48.435842Z",
-				"uuid": "f408ac6f-f0bd-4a74-8b93-cc98b53bbaa1",
+				"timestamp": "2026-12-02T11:27:29.231674Z",
+				"uuid": "99032596-3ff7-4bd9-9c82-fc6e791f111a",
 				"value": "X"
 			}
 		},
 		{
 			"Update": {
-				"old_value": "1790777088",
+				"old_value": "1796210849",
 				"property": "modified",
-				"timestamp": "2026-09-30T14:04:48.436310Z",
-				"uuid": "066f3703-b357-477a-acf0-330b291b4b2a",
-				"value": "1790777088"
+				"timestamp": "2026-12-02T11:27:29.232185Z",
+				"uuid": "4cc56bf2-4712-4217-859e-f86680dfa3f7",
+				"value": "1796210849"
 			}
 		},
 		{
 			"Update": {
 				"old_value": null,
 				"property": "end",
-				"timestamp": "2026-09-30T14:04:48.436310Z",
-				"uuid": "066f3703-b357-477a-acf0-330b291b4b2a",
-				"value": "1790777088"
+				"timestamp": "2026-12-02T11:27:29.232185Z",
+				"uuid": "4cc56bf2-4712-4217-859e-f86680dfa3f7",
+				"value": "1796210849"
 			}
 		},
 		{
 			"Update": {
 				"old_value": "pending",
 				"property": "status",
-				"timestamp": "2026-09-30T14:04:48.436316Z",
-				"uuid": "066f3703-b357-477a-acf0-330b291b4b2a",
+				"timestamp": "2026-12-02T11:27:29.232190Z",
+				"uuid": "4cc56bf2-4712-4217-859e-f86680dfa3f7",
 				"value": "deleted"
 			}
 		}

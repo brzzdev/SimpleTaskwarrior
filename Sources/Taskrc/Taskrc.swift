@@ -1,4 +1,4 @@
-// Parses a Taskrc the way Taskwarrior 3.5 does, over its compiled-in defaults.
+// Parses a Taskrc the way Taskwarrior 3.6 does, over its compiled-in defaults.
 import Darwin
 public import Foundation
 

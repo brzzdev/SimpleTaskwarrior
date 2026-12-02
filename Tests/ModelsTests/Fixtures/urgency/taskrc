@@ -9,7 +9,7 @@ uda.size.type=numeric
 uda.note.label=Note
 
 urgency.uda.area.work.coefficient=2.5
-# TW matches these against any attribute, built-ins included, by its stored text.
+# TW skips these, since they name built-in attributes rather than UDAs.
 urgency.uda.due.coefficient=0.5
 urgency.uda.project.Home.coefficient=0.75
 # An empty value matches every task without the attribute.

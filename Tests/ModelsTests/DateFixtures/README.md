@@ -1,6 +1,6 @@
 # Date input fixtures
 
-`just fixtures` records what `task` 3.5 stores for each line of `inputs`, under each fixture's
+`just fixtures` records what `task` 3.6 stores for each line of `inputs`, under each fixture's
 `taskrc` and in each of its `zones`, into `expected`: the zone, the second the input was added in,
 the input, and the stored value, which is empty where `task` refused the input. `DateInputTests`
 reads every input back through `DateInput` and expects the same result, except where the app departs

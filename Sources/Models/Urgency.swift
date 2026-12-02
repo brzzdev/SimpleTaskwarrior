@@ -124,6 +124,9 @@ extension UrgencyCoefficients {
 				}
 			} else if let name = key.prefixMatch(of: /urgency\.uda\.(.*?)\.coefficient/)?.1 {
 				let parts = name.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
+				guard !builtInAttributes.contains(String(parts[0])) else {
+					return nil
+				}
 				match = parts.count == 2
 					? .udaValue(String(parts[0]), String(parts[1]))
 					: .uda(String(name))
@@ -376,6 +379,13 @@ private enum DateState {
 	case laterToday
 	case notDue
 }
+
+/// The names of TW's built-in columns, which an `urgency.uda.*` coefficient never applies to.
+private let builtInAttributes: Set = [
+	"depends", "description", "due", "end", "entry", "id", "imask", "iter", "iter_count",
+	"iter_type", "last", "mask", "modified", "parent", "project", "recur", "rtype", "scheduled",
+	"start", "status", "tags", "template", "until", "urgency", "uuid", "wait",
+]
 
 /// TW's `epsilon`: a coefficient no larger than this counts as 0.
 private let epsilon = 1e-6

@@ -60,7 +60,7 @@ Single SPM package, one module per concern, wired with
 | Module | Role |
 | --- | --- |
 | `Engine` | Generated Swift bindings to the Rust facade over TaskChampion in `Engine/` |
-| `Taskrc` | Parses a Taskrc the way Taskwarrior 3.5 does, over its compiled-in defaults |
+| `Taskrc` | Parses a Taskrc the way Taskwarrior 3.6 does, over its compiled-in defaults |
 | `Models` | Task decoding, Urgency, the blocked rule and the write planner |
 | `ReplicaClient` | The engine behind an actor, one per open Replica |
 | `TaskrcClient` | Loads, watches and reloads a window's Taskrc |
