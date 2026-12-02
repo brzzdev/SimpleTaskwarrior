@@ -20,13 +20,12 @@ private let holidayNames = [
 	"pentecost",
 ]
 
-/// The hours of a 12-hour clock, which `i`, `I` and `p` in a `dateformat` read.
-private let twelveHourClock = 1 ... 12
-
 private let monthNames = [
 	"january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
 	"november", "december",
 ]
+
+private let twelveHourClock = 1 ... 12
 
 /// `struct tm`, with the year in full and the month and weekday 0-based as `tm` has them. Fields
 /// may run out of range before `WallClock.epoch` normalises them, as `mktime` does.
