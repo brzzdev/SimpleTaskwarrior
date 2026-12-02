@@ -70,8 +70,7 @@ final class CLIContractTests: Sendable {
 		_ = try await tasks.next()
 		// `task` holds the lock only while it commits, never at a prompt or in a hook, so a long
 		// import is how it holds it again and again. It commits each task on its own, and this many
-		// keep it going for seconds, well past the up to 500 ms the app takes to see it start:
-		// TaskChampion 3.2 made each commit cheaper, so 500 finish in half a second.
+		// keep it going for seconds, well past the up to 500 ms the app takes to see it start.
 		// It can't hold the lock past the 5 s the app waits, so the app's busy failure is out of
 		// the contract's reach.
 		let imported = (1 ... 1_500).map { ["description": "Imported \($0)"] }

@@ -124,12 +124,11 @@ extension UrgencyCoefficients {
 				}
 			} else if let name = key.prefixMatch(of: /urgency\.uda\.(.*?)\.coefficient/)?.1 {
 				let parts = name.split(separator: ".", maxSplits: 1, omittingEmptySubsequences: false)
-				guard !builtInAttributes.contains(String(parts[0])) else {
+				let attribute = String(parts[0])
+				guard !builtInAttributes.contains(attribute) else {
 					return nil
 				}
-				match = parts.count == 2
-					? .udaValue(String(parts[0]), String(parts[1]))
-					: .uda(String(name))
+				match = parts.count == 2 ? .udaValue(attribute, String(parts[1])) : .uda(attribute)
 			} else {
 				return nil
 			}
@@ -303,7 +302,7 @@ private struct UrgencyCalculator {
 
 		case "PENDING": return task.status == .pending && !task.isWaiting(at: now)
 
-		case "PRIORITY": return task.attribute("priority") != nil
+		case "PRIORITY": return task.properties["priority"] != nil
 
 		case "PROJECT": return task.project != nil
 
@@ -364,10 +363,10 @@ private struct UrgencyCalculator {
 			hasTag(task, tag)
 
 		case let .uda(name):
-			task.attribute(name) != nil
+			task.properties[name] != nil
 
 		case let .udaValue(name, value):
-			(task.attribute(name) ?? "") == value
+			(task.properties[name] ?? "") == value
 		}
 	}
 }
@@ -389,13 +388,3 @@ private let builtInAttributes: Set = [
 
 /// TW's `epsilon`: a coefficient no larger than this counts as 0.
 private let epsilon = 1e-6
-
-extension Task {
-	/// TW's `has` and `get` in one: the stored text of any attribute, built-ins included, or nil for
-	/// a
-	/// missing one, which `get` reads as "". TaskChampion keys a task by its UUID rather than storing
-	/// it, so TW adds `uuid` itself.
-	fileprivate func attribute(_ name: String) -> String? {
-		name == "uuid" ? id.uuidString.lowercased() : properties[name]
-	}
-}
