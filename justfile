@@ -307,7 +307,23 @@ build: ensure-generated
 
 # Run the test plan (all package test targets)
 test: ensure-generated
-	just xcodebuild-strict CODE_SIGNING_ALLOWED=NO test
+	#!/usr/bin/env bash
+	set -euo pipefail
+
+	bundle=".build/test.xcresult"
+	rm -rf "$bundle"
+	just xcodebuild-strict CODE_SIGNING_ALLOWED=NO test -resultBundlePath "$bundle"
+
+	# xcodebuild exits 0 on an issue recorded outside any test, such as from a main-queue
+	# callback, though the bundle records the run as failed.
+	summary="$(xcrun xcresulttool get test-results summary --path "$bundle" --compact)"
+	result="$(plutil -extract result raw -o - - <<< "$summary")"
+	if [ "$result" != Passed ]; then
+		printf 'the result bundle at %s records the run as %s:\n' "$bundle" "$result" >&2
+		plutil -extract testFailures json -o - - <<< "$summary" >&2
+		echo >&2
+		exit 1
+	fi
 
 # By hand, not in CI, whenever TaskChampion or TW is bumped: `CLIContractTests` skips itself
 # unless `xcodebuild` forwards it a `task` in `TEST_RUNNER_CONTRACT_TASK`.

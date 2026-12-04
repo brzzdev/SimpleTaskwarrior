@@ -557,7 +557,10 @@ final class InspectorController: NSViewController, NSMenuDelegate, NSTextFieldDe
 			}
 			let control: NSView
 			if column.type == .date || column.type == .duration {
-				control = dateEditor(column.name, kind: column.type, store: store)
+				// An `observe` pass runs outside the dependencies this controller was made with.
+				control = withDependencies(from: self) {
+					dateEditor(column.name, kind: column.type, store: store)
+				}
 			} else if column.values.isEmpty {
 				let field = editableField(placeholder: String(localized: "None"))
 				field.delegate = self
