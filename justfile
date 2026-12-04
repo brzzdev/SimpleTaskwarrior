@@ -321,6 +321,7 @@ test: ensure-generated
 	if [ "$result" != Passed ]; then
 		printf 'the result bundle at %s records the run as %s:\n' "$bundle" "$result" >&2
 		plutil -extract testFailures json -o - - <<< "$summary" >&2
+		echo >&2
 		exit 1
 	fi
 
