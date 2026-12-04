@@ -21,7 +21,11 @@ struct InspectorControllerTests {
 		var state = ReplicaFeature.State(bookmark: Data(), directory: URL(filePath: "/tmp"))
 		state.allRows = [row]
 		let store = Store(initialState: state) { ReplicaFeature() }
-		let inspector = InspectorController(store: store)
+		let inspector = withDependencies {
+			$0.timeZone = .gmt
+		} operation: {
+			InspectorController(store: store)
+		}
 		let window = NSWindow(
 			contentRect: NSRect(origin: .zero, size: paneSize),
 			styleMask: [.resizable, .titled],
