@@ -218,6 +218,7 @@ struct TaskrcTests {
 			.appending(path: fixture)
 		let expected = try String(contentsOf: directory.appending(path: "expected.rc"), encoding: .utf8)
 			.split(separator: "\n")
+			.lazy
 			.map { $0.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false) }
 			.reduce(into: [String: String]()) { $0[String($1[0])] = String($1[1]) }
 
