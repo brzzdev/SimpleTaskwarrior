@@ -45,19 +45,19 @@ struct TaskTableControllerTests {
 		expectColumnsFill(table)
 
 		table.sortDescriptors = [TaskSort(.id, order: .reverse).descriptor]
-		try await wait {
-			let cell = table.view(
-				atColumn: table.column(withIdentifier: identifier(.id)),
-				row: 0,
-				makeIfNecessary: true,
-			)
-			return (cell as? NSTableCellView)?.textField?.stringValue == "12345"
-		}
+		await mainQueueCaughtUp()
+		let cell = table.view(
+			atColumn: table.column(withIdentifier: identifier(.id)),
+			row: 0,
+			makeIfNecessary: true,
+		)
+		try #require((cell as? NSTableCellView)?.textField?.stringValue == "12345")
 		#expect(id.width == wideWidths.id)
 		#expect(urgency.width == wideWidths.urgency)
 
 		store.send(.binding(.set(\.searchText, "Task")))
-		try await wait { table.numberOfRows == narrow.count }
+		await mainQueueCaughtUp()
+		try #require(table.numberOfRows == narrow.count)
 		#expect(id.width == narrowIDWidth)
 		#expect(urgency.width == headerWidths.urgency)
 		expectColumnsFill(table)
@@ -70,9 +70,11 @@ struct TaskTableControllerTests {
 		window.layoutIfNeeded()
 		expectColumnsFill(table)
 		store.send(.binding(.set(\.searchText, "")))
-		try await wait { table.numberOfRows == narrow.count + 1 }
+		await mainQueueCaughtUp()
+		try #require(table.numberOfRows == narrow.count + 1)
 		store.send(.binding(.set(\.searchText, "Task")))
-		try await wait { table.numberOfRows == narrow.count }
+		await mainQueueCaughtUp()
+		try #require(table.numberOfRows == narrow.count)
 		expectColumnsFill(table)
 	}
 
@@ -95,7 +97,8 @@ struct TaskTableControllerTests {
 		let tasks = seeds.map { storedTask($0, "Task \($0)", workingSetID: $0) }
 		try await loadTasks(tasks, into: store, table: table)
 		store.send(.newTaskButtonTapped)
-		try await wait { table.numberOfRows == tasks.count + 1 }
+		await mainQueueCaughtUp()
+		try #require(table.numberOfRows == tasks.count + 1)
 		#expect(window.firstResponder is NSText)
 
 		table.selectAll(nil)
@@ -187,7 +190,8 @@ private func loadTasks(
 	table: NSTableView,
 ) async throws {
 	store.send(.tasksLoaded(TaskSnapshot(readIndex: store.readIndex + 1, tasks: tasks)))
-	try await wait { table.numberOfRows == tasks.count }
+	await mainQueueCaughtUp()
+	try #require(table.numberOfRows == tasks.count)
 }
 
 private func removeAutosave(_ autosaveName: String) {
@@ -241,10 +245,7 @@ private func tableLoadingTaskrc(
 	let scrollView = try #require(controller.view as? NSScrollView)
 	let table = try #require(scrollView.documentView as? NSTableView)
 	store.send(.taskrcLoaded(sizedTaskrc))
-	// The table follows the store on a later turn of the run loop.
-	for _ in 0 ..< 100 where table.autosaveName == nil {
-		await Task.yield()
-	}
+	await mainQueueCaughtUp()
 	try #require(table.autosaveName != nil)
 	return (store, table, window)
 }
