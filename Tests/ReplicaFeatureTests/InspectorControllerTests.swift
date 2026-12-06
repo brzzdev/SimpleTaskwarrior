@@ -44,10 +44,9 @@ struct InspectorControllerTests {
 		let form = try #require(scrollView.documentView)
 
 		store.send(.binding(.set(\.selection, [task.id])))
-		try await wait {
-			window.layoutIfNeeded()
-			return form.frame.height > paneSize.height
-		}
+		await mainQueueCaughtUp()
+		window.layoutIfNeeded()
+		try #require(form.frame.height > paneSize.height)
 
 		#expect(window.frame == frame)
 	}
@@ -83,14 +82,12 @@ struct InspectorControllerTests {
 		window.contentViewController = inspector
 
 		store.send(.binding(.set(\.selection, [task.id])))
-		let reviewField = {
-			descendants(of: inspector.view)
-				.first { $0.identifier?.rawValue == "review" }
-				.flatMap { descendants(of: $0).lazy.compactMap { $0 as? NSTextField } }?
-				.first(where: \.isEditable)
-		}
-		try await wait { reviewField()?.stringValue.isEmpty == false }
-		let field = try #require(reviewField())
+		await mainQueueCaughtUp()
+		let reviewField = descendants(of: inspector.view)
+			.first { $0.identifier?.rawValue == "review" }
+			.flatMap { descendants(of: $0).lazy.compactMap { $0 as? NSTextField } }?
+			.first(where: \.isEditable)
+		let field = try #require(reviewField)
 		window.makeFirstResponder(field)
 
 		#expect(field.stringValue == "2026-09-22T02:13:20")
