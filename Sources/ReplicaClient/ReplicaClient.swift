@@ -374,14 +374,19 @@ actor Replica {
 		expected: ReplicaIdentity?,
 	) async throws(ReplicaError) -> Replica {
 		let queue = DispatchSerialQueue(label: "dev.brzz.SimpleTaskwarrior.Replica")
-		let replica = await withCheckedContinuation { continuation in
+		return try await withCheckedThrowingContinuation { (
+			continuation: CheckedContinuation<Replica, ReplicaError>,
+		) in
 			queue.async {
-				continuation.resume(returning: Result { () throws(ReplicaError) in
-					try Replica(directory: directory, expected: expected, queue: queue)
-				})
+				do throws(ReplicaError) {
+					try continuation.resume(
+						returning: Replica(directory: directory, expected: expected, queue: queue),
+					)
+				} catch {
+					continuation.resume(throwing: error)
+				}
 			}
 		}
-		return try replica.get()
 	}
 
 	/// Commits `plan` unless the engine refuses it as stale, then reads every task again.
