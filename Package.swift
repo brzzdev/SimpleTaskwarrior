@@ -9,13 +9,11 @@ let package = Package(
 		.library(name: "App", targets: ["App"]),
 	],
 	dependencies: [
-		// Direct for this trait alone: TCA's 2.0 trait enables it only with its own deprecations.
 		.package(
-			url: "https://github.com/pointfreeco/swift-case-paths",
-			from: "1.11.1",
-			traits: ["CasePaths2Deprecations"],
+			url: "https://github.com/pointfreeco/swift-composable-architecture",
+			from: "1.27.1",
+			traits: ["ComposableArchitecture2Deprecations"],
 		),
-		.package(url: "https://github.com/pointfreeco/swift-composable-architecture", from: "1.27.0"),
 		// Direct because the app host detects a test run through `TestContext`.
 		.package(url: "https://github.com/pointfreeco/swift-issue-reporting", from: "2.1.2"),
 		// Direct for `observe`, which binds the AppKit views to their store.

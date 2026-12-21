@@ -1721,21 +1721,27 @@ struct ReplicaFeature {
 		guard let directory = state.directory else {
 			return .none
 		}
-		// The save also reaches this window through `bookmarkClient.changes`. Reloading here as well
-		// keeps the reload when a save leaves the bookmarks as they were, and cancels the other.
-		return .concatenate(
-			.run { _ in
+		return .run { [bookmarkClient, lastGood = state.runningTaskrc, taskrcClient] send in
+			do {
 				try save(directory)
-			} catch: { error, send in
+			} catch {
 				await send(
 					.taskrcSaveFailed(TaskrcSaveFailure(
 						message: error.localizedDescription,
 						canRetry: canRetry,
 					)),
 				)
-			},
-			loadTaskrc(for: state),
-		)
+			}
+			// The save also reaches this window through `bookmarkClient.changes`. Reloading here as
+			// well keeps the reload when a save leaves the bookmarks as they were, and cancels the
+			// other. Only the load is cancellable, so a load replacing it can't drop the failure.
+			await withTaskCancellation(id: CancelID.taskrc, cancelInFlight: true) {
+				let taskrcs = taskrcClient.load({ bookmarkClient.taskrc(directory) }, lastGood)
+				for await taskrc in taskrcs {
+					await send(.taskrcLoaded(taskrc))
+				}
+			}
+		}
 	}
 }
 

@@ -239,7 +239,7 @@ struct ReplicaFeatureTests {
 			],
 		)
 
-		await store.send(\.binding.selection, [UUID(2)]) {
+		await store.send(.binding(.set(\.selection, [UUID(2)]))) {
 			$0.inspectedTask = UUID(2)
 			$0.keptTasks = []
 			$0.rows = try [row(cat, urgency: 0.8)]
@@ -1193,7 +1193,7 @@ struct ReplicaFeatureTests {
 			$0.timeZone = .gmt
 		}
 
-		await store.send(\.binding.selection, [UUID(0)]) {
+		await store.send(.binding(.set(\.selection, [UUID(0)]))) {
 			$0.inspectedTask = UUID(0)
 			$0.selection = [UUID(0)]
 		}
@@ -1220,7 +1220,7 @@ struct ReplicaFeatureTests {
 			],
 		)
 
-		await store.send(\.binding.selection, [UUID(1)]) {
+		await store.send(.binding(.set(\.selection, [UUID(1)]))) {
 			$0.inspectedTask = UUID(1)
 			$0.keptTasks = []
 			$0.rows = try [row(dog, urgency: 0.8)]
@@ -1485,7 +1485,7 @@ struct ReplicaFeatureTests {
 			$0.timeZone = .gmt
 		}
 
-		await store.send(\.binding.selection, [UUID(0), UUID(1)]) {
+		await store.send(.binding(.set(\.selection, [UUID(0), UUID(1)]))) {
 			$0.selection = [UUID(0), UUID(1)]
 		}
 		// The CLI completes one of the two, leaving the other selected alone.
@@ -1512,7 +1512,7 @@ struct ReplicaFeatureTests {
 			$0.timeZone = .gmt
 		}
 
-		await store.send(\.binding.selection, [UUID(0)]) {
+		await store.send(.binding(.set(\.selection, [UUID(0)]))) {
 			$0.inspectedTask = UUID(0)
 			$0.selection = [UUID(0)]
 		}
@@ -1525,7 +1525,7 @@ struct ReplicaFeatureTests {
 		}
 		#expect(store.state.inspectedRow?.task.status == .completed)
 
-		await store.send(\.binding.selection, [UUID(1)]) {
+		await store.send(.binding(.set(\.selection, [UUID(1)]))) {
 			$0.inspectedTask = UUID(1)
 			$0.selection = [UUID(1)]
 		}
@@ -1540,11 +1540,11 @@ struct ReplicaFeatureTests {
 			ReplicaFeature()
 		}
 
-		await store.send(\.binding.selection, [UUID(0)]) {
+		await store.send(.binding(.set(\.selection, [UUID(0)]))) {
 			$0.inspectedTask = UUID(0)
 			$0.selection = [UUID(0)]
 		}
-		await store.send(\.binding.searchText, "dog") {
+		await store.send(.binding(.set(\.searchText, "dog"))) {
 			$0.rows = try [row(dog)]
 			$0.searchText = "dog"
 			$0.selection = []
@@ -1564,7 +1564,7 @@ struct ReplicaFeatureTests {
 
 		// With nothing inspected, there's nothing to move from.
 		await store.send(.nextTaskButtonTapped)
-		await store.send(\.binding.selection, [UUID(0)]) {
+		await store.send(.binding(.set(\.selection, [UUID(0)]))) {
 			$0.inspectedTask = UUID(0)
 			$0.selection = [UUID(0)]
 		}
@@ -2512,7 +2512,7 @@ struct ReplicaFeatureTests {
 			$0.rows = try [row(dog), row(milk)]
 			$0.sortOrder = [TaskSort(.description, order: .reverse)]
 		}
-		await store.send(\.binding.selection, [UUID(0), UUID(1)]) {
+		await store.send(.binding(.set(\.selection, [UUID(0), UUID(1)]))) {
 			$0.selection = [UUID(0), UUID(1)]
 		}
 
@@ -2647,9 +2647,9 @@ struct ReplicaFeatureTests {
 		await store.send(.tasksLoaded(snapshot([book, call])))
 
 		// TW's defaults set `search.case.sensitive`, which the search ignores.
-		await store.send(\.binding.searchText, "CAFE")
+		await store.send(.binding(.set(\.searchText, "CAFE")))
 		#expect(Set(store.state.rows.map(\.id)) == [UUID(0), UUID(1)])
-		await store.send(\.binding.searchText, "bob")
+		await store.send(.binding(.set(\.searchText, "bob")))
 		#expect(store.state.rows.map(\.id) == [UUID(1)])
 	}
 
@@ -2868,16 +2868,16 @@ struct ReplicaFeatureTests {
 		let descriptions = { store.state.rows.map(\.task.description).sorted() }
 
 		// A project takes in its subprojects, by segment.
-		await store.send(\.binding.sidebarSelection, [.project("Home")])
+		await store.send(.binding(.set(\.sidebarSelection, [.project("Home")])))
 		#expect(descriptions() == ["Call the plumber", "Dig the beds"])
 
-		await store.send(\.binding.sidebarSelection, [.project("Home"), .project("Work")])
+		await store.send(.binding(.set(\.sidebarSelection, [.project("Home"), .project("Work")])))
 		#expect(descriptions() == ["Call the plumber", "Dig the beds", "Fix the build"])
 
-		await store.send(
-			\.binding.sidebarSelection,
+		await store.send(.binding(.set(
+			\.sidebarSelection,
 			[.project("Home"), .project("Work"), .tag("phone"), .view(.pending), .view(.waiting)],
-		)
+		)))
 		#expect(descriptions() == ["Call the plumber", "Ring the client"])
 	}
 
@@ -2900,7 +2900,7 @@ struct ReplicaFeatureTests {
 			])),
 		)
 		let descriptions = { store.state.rows.map(\.task.description).sorted() }
-		await store.send(\.binding.sidebarSelection, [.tag("home"), .tag("office")])
+		await store.send(.binding(.set(\.sidebarSelection, [.tag("home"), .tag("office")])))
 
 		// Even with a selected tag.
 		await store.send(.hiddenTagToggled("review")) {
@@ -2909,7 +2909,10 @@ struct ReplicaFeatureTests {
 		#expect(descriptions() == ["Dig the beds", "Print the slides"])
 
 		// A hidden tag can't be selected.
-		await store.send(\.binding.sidebarSelection, [.tag("home"), .tag("office"), .tag("review")]) {
+		await store.send(.binding(.set(
+			\.sidebarSelection,
+			[.tag("home"), .tag("office"), .tag("review")],
+		))) {
 			$0.sidebarSelection = [.tag("home"), .tag("office"), .view(.pending)]
 		}
 
@@ -2925,7 +2928,7 @@ struct ReplicaFeatureTests {
 		}
 		#expect(descriptions() == ["Dig the beds"])
 
-		await store.send(\.binding.sidebarSelection, [])
+		await store.send(.binding(.set(\.sidebarSelection, [])))
 		await store.send(.hiddenTagToggled("home"))
 		await store.send(.hiddenTagToggled("office"))
 		#expect(descriptions() == ["Sweep"])
@@ -2942,19 +2945,19 @@ struct ReplicaFeatureTests {
 		store.exhaustivity = .off
 		#expect(store.state.sidebarSelection == [.view(.pending)])
 
-		await store.send(\.binding.sidebarSelection, []) {
+		await store.send(.binding(.set(\.sidebarSelection, []))) {
 			$0.sidebarSelection = [.view(.pending)]
 		}
-		await store.send(\.binding.sidebarSelection, [.tag("home")]) {
+		await store.send(.binding(.set(\.sidebarSelection, [.tag("home")]))) {
 			$0.sidebarSelection = [.tag("home"), .view(.pending)]
 		}
-		await store.send(\.binding.sidebarSelection, [.view(.completed), .view(.waiting)])
-		await store.send(\.binding.sidebarSelection, [.view(.completed)]) {
+		await store.send(.binding(.set(\.sidebarSelection, [.view(.completed), .view(.waiting)])))
+		await store.send(.binding(.set(\.sidebarSelection, [.view(.completed)]))) {
 			$0.sidebarSelection = [.view(.completed)]
 		}
 
 		// Hiding a tag selected alongside a view keeps only the view.
-		await store.send(\.binding.sidebarSelection, [.tag("home"), .view(.completed)])
+		await store.send(.binding(.set(\.sidebarSelection, [.tag("home"), .view(.completed)])))
 		await store.send(.hiddenTagToggled("home")) {
 			$0.hiddenTags = ["home"]
 			$0.sidebarSelection = [.view(.completed)]
@@ -3046,7 +3049,7 @@ struct ReplicaFeatureTests {
 		store.exhaustivity = .off
 		let paint = storedTask(0, "Paint the fence", status: "completed", workingSetID: nil)
 		let sweep = storedTask(1, "Sweep the yard", status: "completed", workingSetID: nil)
-		await store.send(\.binding.sidebarSelection, [.view(.completed)])
+		await store.send(.binding(.set(\.sidebarSelection, [.view(.completed)])))
 
 		// Tied on Urgency and without IDs, so in UUID order whichever order the Replica reads them in.
 		await store.send(.tasksLoaded(snapshot([sweep, paint])))
