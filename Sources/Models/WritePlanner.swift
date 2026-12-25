@@ -565,9 +565,9 @@ private func isOpen(_ status: String?) -> Bool {
 	status.flatMap(Status.init(rawValue:))?.isOpen ?? true
 }
 
-/// The status TW 2 stored for a waiting task, which `Status` doesn't decode. TW 3 reads it as
-/// pending and writes it back as `pending`.
-private let legacyWaiting = "waiting"
+/// The status TW 2 stored for a waiting task. TW 3 reads it as pending and writes it back as
+/// `pending`.
+let legacyWaiting = "waiting"
 
 /// TW's virtual tags, which `task` refuses to add or remove, as `feedback_reserved_tags` lists
 /// them. Only these uppercase names are reserved: `pending` is an ordinary tag.

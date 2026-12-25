@@ -85,7 +85,7 @@ let project = Project(
 				"NSDocumentsFolderUsageDescription": .string(fileAccessReason),
 				"NSDownloadsFolderUsageDescription": .string(fileAccessReason),
 				"NSFileProviderDomainUsageDescription": .string(fileAccessReason),
-				"NSHumanReadableCopyright": "Copyright ©. All rights reserved.",
+				"NSHumanReadableCopyright": "Copyright © 2026 brzzdev. Licensed under the GNU GPL v3.0.",
 				"NSNetworkVolumesUsageDescription": .string(fileAccessReason),
 				"NSPrincipalClass": "NSApplication",
 				"NSRemovableVolumesUsageDescription": .string(fileAccessReason),

@@ -360,6 +360,7 @@ final class InspectorController: NSViewController, NSMenuDelegate, NSTextFieldDe
 			return
 		}
 		field.abortEditing()
+		editingTasks = []
 		field.stringValue = value
 		view.window?.makeFirstResponder(field)
 	}

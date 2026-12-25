@@ -36,6 +36,19 @@ struct ModelsTests {
 		}
 	}
 
+	@Test
+	func `a legacy waiting task is pending`() {
+		let task = Models.Task(
+			properties: ["status": "waiting"],
+			udaTypes: [:],
+			uuid: UUID().uuidString,
+			workingSetID: 1,
+		)
+
+		#expect(task?.status == .pending)
+		#expect(task?.workingSetID == 1)
+	}
+
 	@Test(arguments: fixtures)
 	func `templates match task`(fixture: String) throws {
 		let fixture = try Fixture(fixture)
