@@ -89,7 +89,7 @@ extension Task {
 	) {
 		guard
 			let id = UUID(uuidString: uuid),
-			let status = properties["status"].flatMap(Status.init(rawValue:))
+			let status = properties["status"].flatMap(Status.init(stored:))
 		else {
 			return nil
 		}
@@ -167,7 +167,8 @@ extension Task {
 		self.project.map { $0 == project || $0.hasPrefix(project + ".") } ?? false
 	}
 
-	/// TW's `is_waiting`: pending, with a `wait` still ahead of `now`.
+	/// TW's `is_waiting`: pending, with a `wait` still ahead of `now`. A legacy stored `waiting`
+	/// counts too, which TW leaves out until a write makes it `pending`.
 	public func isWaiting(at now: Date) -> Bool {
 		status == .pending && wait.map { $0 > now } == true
 	}
@@ -210,6 +211,11 @@ extension Status {
 	public var isOpen: Bool {
 		self != .completed && self != .deleted
 	}
+
+	/// Reads `stored` as TW 3 does, where a legacy `waiting` is pending.
+	init?(stored: String) {
+		self.init(rawValue: stored == legacyWaiting ? Self.pending.rawValue : stored)
+	}
 }
 
 public enum UDAValue: Equatable, Sendable {
@@ -230,7 +236,9 @@ public enum UDAValue: Equatable, Sendable {
 			self = TaskDuration(stored: value).map(Self.duration) ?? .string(value)
 
 		case .numeric:
-			self = Double(value).map(Self.numeric) ?? .string(value)
+			// `Double` reads `nan` and `inf`, which TW refuses.
+			let number = Double(value).flatMap { $0.isFinite ? $0 : nil }
+			self = number.map(Self.numeric) ?? .string(value)
 
 		case .string:
 			self = .string(value)

@@ -2,6 +2,7 @@ import AppKit
 import ComposableArchitecture
 import Foundation
 import Models
+import ReplicaClient
 @testable import ReplicaFeature
 import Taskrc
 import Testing
@@ -91,6 +92,64 @@ struct InspectorControllerTests {
 		window.makeFirstResponder(field)
 
 		#expect(field.stringValue == "2026-09-22T02:13:20")
+	}
+
+	@Test
+	func `an edit dropped as the selection narrows writes nothing`() async throws {
+		func stored(_ seed: Int, project: String, status: String) -> StoredTask {
+			StoredTask(
+				properties: ["description": "Read a book", "project": project, "status": status],
+				uuid: UUID(seed).uuidString,
+				workingSetID: nil,
+			)
+		}
+		let work = stored(1, project: "work", status: "pending")
+		var state = ReplicaFeature.State(bookmark: Data(), directory: URL(filePath: "/tmp"))
+		state.selection = [UUID(0), UUID(1)]
+		let store = Store(initialState: state) {
+			ReplicaFeature()
+		} withDependencies: {
+			$0.date.now = now
+			$0.timeZone = .gmt
+		}
+		store.send(
+			.tasksLoaded(
+				TaskSnapshot(readIndex: 0, tasks: [stored(0, project: "home", status: "pending"), work]),
+			),
+		)
+		let inspector = withDependencies {
+			$0.timeZone = .gmt
+		} operation: {
+			InspectorController(store: store)
+		}
+		let window = NSWindow(
+			contentRect: NSRect(origin: .zero, size: paneSize),
+			styleMask: [.titled],
+			backing: .buffered,
+			defer: false,
+		)
+		window.contentViewController = inspector
+		await mainQueueCaughtUp()
+		let projectField = try #require(
+			descendants(of: inspector.view)
+				.lazy
+				.compactMap { $0 as? NSTextField }
+				.first { $0.placeholderString == "Multiple Values" },
+		)
+		window.makeFirstResponder(projectField)
+		try #require(projectField.currentEditor()).insertText("e")
+
+		// The CLI completes one of the two while the field is being edited.
+		store.send(
+			.tasksLoaded(
+				TaskSnapshot(readIndex: 1, tasks: [stored(0, project: "home", status: "completed"), work]),
+			),
+		)
+		await mainQueueCaughtUp()
+		try #require(projectField.stringValue == "work")
+		window.makeFirstResponder(nil)
+
+		#expect(store.writeProgress == nil)
 	}
 }
 

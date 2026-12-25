@@ -1630,6 +1630,55 @@ struct ReplicaFeatureTests {
 	}
 
 	@Test
+	func `new task queued behind a write is selected once its created`() async throws {
+		let read = storedTask(0, "Read a book", workingSetID: 1)
+		let milk = storedTask(1, "Buy milk", workingSetID: 2)
+		let (commits, commit) = AsyncStream<Void>.makeStream()
+		let attempts = LockIsolated(0)
+		var initialState = try loadedState([read], selection: [UUID(0)])
+		initialState.searchText = "read"
+		let store = TestStore(initialState: initialState) {
+			ReplicaFeature()
+		} withDependencies: {
+			$0.continuousClock = TestClock()
+			$0.date.now = now
+			$0.replicaClient.apply = { _, _, _ in
+				let attempt = attempts.withValue {
+					$0 += 1
+					return $0
+				}
+				for await _ in commits {
+					break
+				}
+				return ApplyOutcome(
+					isCommitted: true,
+					snapshot: snapshot(attempt == 1 ? [read] : [read, milk]),
+				)
+			}
+			$0.timeZone = .gmt
+			$0.uuid = .constant(UUID(1))
+		}
+		store.exhaustivity = .off(showSkippedAssertions: false)
+
+		await store.send(.inspectorFieldSubmitted([UUID(0)], .set("project", .string("Home"))))
+		await store.send(.newTaskDescriptionSubmitted("Buy milk"))
+		commit.yield()
+		// The search stays until the new task is there to select.
+		await store.receive(\.writeCommitted) {
+			$0.searchText = "read"
+			$0.selection = [UUID(0)]
+		}
+		commit.yield()
+		await store.receive(\.writeCommitted) {
+			$0.focusesDescription = true
+			$0.searchText = ""
+			$0.selection = [UUID(1)]
+		}
+		commit.finish()
+		await store.finish()
+	}
+
+	@Test
 	func `new task checks its sidebar again when the taskrc changes before return`() async throws {
 		func taskrc(defaultProject: String) -> TaskrcClient.Loaded {
 			let taskrc = Taskrc(path: taskrcFile.path(), environment: .fixture) { path in

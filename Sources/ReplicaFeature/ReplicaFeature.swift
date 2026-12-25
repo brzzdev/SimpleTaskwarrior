@@ -745,11 +745,7 @@ struct ReplicaFeature {
 				guard !description.allSatisfy({ $0 == " " }) else {
 					return .none
 				}
-				// Again, since the Taskrc or its Context may have changed while the row was open.
-				showNewTaskSidebar(&state)
-				let id = uuid()
-				state.creatingTask = id
-				return write(.create(id, description: description), &state)
+				return write(.create(uuid(), description: description), &state)
 
 			case .newTaskEditingCancelled:
 				state.isNewTaskRowPresented = false
@@ -1135,10 +1131,15 @@ struct ReplicaFeature {
 		}
 		state.writeProgress = .running
 		switch action {
+		case let .create(id, _):
+			state.creatingTask = id
+			// Again, since the Taskrc or its Context may have changed since the row opened.
+			showNewTaskSidebar(&state)
+
 		case let .markPending(ids):
 			state.releasingTasks = Set(ids)
 
-		case .complete, .create, .delete, .edit, .start, .stop:
+		case .complete, .delete, .edit, .start, .stop:
 			break
 		}
 		// A Remove Tag is named for the tasks that have the tag as it starts, after any write queued
