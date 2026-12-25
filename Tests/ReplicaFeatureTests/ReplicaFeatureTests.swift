@@ -1634,7 +1634,7 @@ struct ReplicaFeatureTests {
 		let read = storedTask(0, "Read a book", workingSetID: 1)
 		let milk = storedTask(1, "Buy milk", workingSetID: 2)
 		let (commits, commit) = AsyncStream<Void>.makeStream()
-		let plans = LockIsolated<[WritePlan]>([])
+		let attempts = LockIsolated(0)
 		var initialState = try loadedState([read], selection: [UUID(0)])
 		initialState.searchText = "read"
 		let store = TestStore(initialState: initialState) {
@@ -1642,17 +1642,17 @@ struct ReplicaFeatureTests {
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				let count = plans.withValue {
-					$0.append(plan)
-					return $0.count
+			$0.replicaClient.apply = { _, _, _ in
+				let attempt = attempts.withValue {
+					$0 += 1
+					return $0
 				}
 				for await _ in commits {
 					break
 				}
 				return ApplyOutcome(
 					isCommitted: true,
-					snapshot: snapshot(count == 1 ? [read] : [read, milk]),
+					snapshot: snapshot(attempt == 1 ? [read] : [read, milk]),
 				)
 			}
 			$0.timeZone = .gmt

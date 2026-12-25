@@ -556,7 +556,7 @@ private let dateAttributes: Set = [
 
 /// Whether a task with `status` is pending, as TW 3 reads a legacy `waiting` too.
 private func isPending(_ status: String?) -> Bool {
-	status == Status.pending.rawValue || status == legacyWaiting
+	status.flatMap(Status.init(stored:)) == .pending
 }
 
 /// Whether a task with `status` blocks or is blocked: any status but completed or deleted, as

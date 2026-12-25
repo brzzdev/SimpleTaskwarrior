@@ -167,7 +167,9 @@ extension Task {
 		self.project.map { $0 == project || $0.hasPrefix(project + ".") } ?? false
 	}
 
-	/// TW's `is_waiting`: pending, with a `wait` still ahead of `now`.
+	/// TW's `is_waiting`: pending, with a `wait` still ahead of `now`. A legacy stored `waiting`
+	/// counts
+	/// too, which TW leaves out until a write makes it `pending`.
 	public func isWaiting(at now: Date) -> Bool {
 		status == .pending && wait.map { $0 > now } == true
 	}
