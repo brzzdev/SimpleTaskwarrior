@@ -1,4 +1,3 @@
-// Task decoding, Urgency, the blocked rule and the write planner: every Taskwarrior rule, in Swift.
 public import Foundation
 public import Taskrc
 
@@ -9,17 +8,13 @@ public struct Task: Equatable, Identifiable, Sendable {
 	public var dependencies: Set<UUID> = []
 	public var description: String
 	public var due: Date?
-	public var end: Date?
 	public var entry: Date?
 	/// The task's UUID, which holds still while the CLI renumbers `workingSetID`.
 	public var id: UUID
-	/// A Recurrence instance's index into its template's `mask`, as stored.
-	public var imask: String?
 	/// A Recurrence template's last generated index, as stored.
 	public var last: String?
 	/// A Recurrence template's record of each instance's status, as stored.
 	public var mask: String?
-	public var modified: Date?
 	/// Keys that are neither Taskwarrior's nor a UDA the Taskrc defines, kept as stored.
 	public var orphans: [String: String] = [:]
 	/// A Recurrence instance's template UUID, as stored.
@@ -28,7 +23,6 @@ public struct Task: Equatable, Identifiable, Sendable {
 	/// Every property as TaskChampion stores it, which TW's rules read by name.
 	public var properties: [String: String] = [:]
 	public var recur: String?
-	public var rtype: String?
 	public var scheduled: Date?
 	public var start: Date?
 	public var status: Status
@@ -113,32 +107,26 @@ extension Task {
 				continue
 			}
 			switch key {
-			// Mirrors of `dep_*` and `tag_*` that TW writes but never reads back, and names TW reserves.
-			case "depends", "id", "status", "tags", "urgency", "uuid": continue
+			// Mirrors of `dep_*` and `tag_*` that TW writes but never reads back, names TW reserves, and
+			// attributes read only from `properties`.
+			case "depends", "end", "id", "imask", "modified", "rtype", "status", "tags", "urgency",
+			     "uuid": continue
 
 			case "description": description = value
 
 			case "due": due = Date(epoch: value)
 
-			case "end": end = Date(epoch: value)
-
 			case "entry": entry = Date(epoch: value)
-
-			case "imask": imask = value
 
 			case "last": last = value
 
 			case "mask": mask = value
-
-			case "modified": modified = Date(epoch: value)
 
 			case "parent": parent = value
 
 			case "project": project = value
 
 			case "recur": recur = value
-
-			case "rtype": rtype = value
 
 			case "scheduled": scheduled = Date(epoch: value)
 

@@ -20,34 +20,5 @@
 			"tags": "home"
 		}
 	},
-	"now": 1796210843,
-	"operations": [
-		{
-			"Update": {
-				"old_value": "1796210843",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:23.832440Z",
-				"uuid": "36ba58e9-d029-4583-84bd-bd33a773129d",
-				"value": "1796210843"
-			}
-		},
-		{
-			"Update": {
-				"old_value": null,
-				"property": "tag_Work",
-				"timestamp": "2026-12-02T11:27:23.832441Z",
-				"uuid": "36ba58e9-d029-4583-84bd-bd33a773129d",
-				"value": "x"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "home",
-				"property": "tags",
-				"timestamp": "2026-12-02T11:27:23.832443Z",
-				"uuid": "36ba58e9-d029-4583-84bd-bd33a773129d",
-				"value": "Work,home"
-			}
-		}
-	]
+	"now": 1796210843
 }

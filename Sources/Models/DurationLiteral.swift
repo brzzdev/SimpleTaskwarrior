@@ -127,7 +127,7 @@ enum DurationLiteral {
 				return unit.seconds
 			}
 		} else if let number = pig.getDecimal() {
-			_ = pig.skipWhitespace()
+			pig.skipWhitespace()
 			// A `d` quantity over 10000 would read the start of a UUID as a duration.
 			if
 				let unit = units.first(where: { pig.skipLiteral($0.name) }),

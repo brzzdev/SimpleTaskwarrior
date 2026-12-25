@@ -1,5 +1,3 @@
-// The inspector: the selected task's fields, or the project and tags of several, written as each
-// is finished, over the Replica's path.
 import AppKit
 import ComposableArchitecture
 import Models
@@ -19,7 +17,7 @@ final class InspectorController: NSViewController, NSMenuDelegate, NSTextFieldDe
 	private let annotationField = editableField(placeholder: String(localized: "Add Annotation"))
 	private let annotationList = verticalStack()
 	private let blockingList = verticalStack()
-	private let blockingSection = verticalStack()
+	private let blockingSection: NSStackView
 	private let bulkDeleteButton = commandButton(.delete)
 	private let bulkDoneButton = commandButton(.done)
 	/// The bulk panel's count and its Done and Delete, over the project and tags.
@@ -34,8 +32,8 @@ final class InspectorController: NSViewController, NSMenuDelegate, NSTextFieldDe
 	/// The sections below the tags, which only one task shows.
 	private let detailStack = verticalStack()
 	/// The tasks a field's edit belongs to, from its first keystroke, so a click on another row
-	/// writes
-	/// it to the tasks it was typed for. Empty while no field has changed, which writes nothing.
+	/// writes it to the tasks it was typed for. Empty while no field has changed, which writes
+	/// nothing.
 	private var editingTasks: [Models.Task.ID] = []
 	private let noSelectionView = EmptyStateView(
 		symbolName: "sidebar.trailing",
@@ -46,15 +44,14 @@ final class InspectorController: NSViewController, NSMenuDelegate, NSTextFieldDe
 		color: .secondaryLabelColor,
 	)
 	private let orphanList = verticalStack()
-	private let orphanSection = verticalStack()
+	private let orphanSection: NSStackView
 	private let pathField = WrappingLabel(wrappingLabelWithString: "")
 	private let pathSection = NSStackView()
 	private let projectField = editableField(placeholder: noneTitle)
 	private let recurrenceLabel = WrappingLabel(wrappingLabelWithString: "")
-	private let recurrenceSection = verticalStack()
+	private let recurrenceSection: NSStackView
 	/// What the lists last showed, so a store change that leaves them alone, such as a search,
-	/// doesn't
-	/// build their rows again.
+	/// doesn't build their rows again.
 	private var shownLists: InspectedLists?
 	/// The tags the bulk panel's list shows, as `shownLists` is for one task.
 	private var shownTags: [String] = []
@@ -85,7 +82,10 @@ final class InspectorController: NSViewController, NSMenuDelegate, NSTextFieldDe
 		].map { title, property in
 			(title, dateEditor(property, kind: .date, store: store))
 		}
+		blockingSection = section(String(localized: "Blocking"), [blockingList])
 		descriptionSection = section(String(localized: "Description"), [descriptionField])
+		orphanSection = section(String(localized: "Other Attributes"), [orphanList])
+		recurrenceSection = section(String(localized: "Repeats"), [recurrenceLabel])
 		super.init(nibName: nil, bundle: nil)
 	}
 
@@ -101,10 +101,6 @@ final class InspectorController: NSViewController, NSMenuDelegate, NSTextFieldDe
 		// A pull-down's first item is its title.
 		dependencyPopUp.addItem(withTitle: addDependencyTitle)
 		dependencyPopUp.menu?.delegate = self
-		recurrenceLabel.isSelectable = true
-		blockingSection.setViews([heading(String(localized: "Blocking")), blockingList], in: .top)
-		orphanSection.setViews([heading(String(localized: "Other Attributes")), orphanList], in: .top)
-		recurrenceSection.setViews([heading(String(localized: "Repeats")), recurrenceLabel], in: .top)
 		bulkTitle.font = .boldSystemFont(ofSize: NSFont.preferredFont(forTextStyle: .title3).pointSize)
 		let bulkButtons = NSStackView(views: [bulkDoneButton, bulkDeleteButton])
 		bulkButtons.alignment = .centerY
@@ -139,7 +135,6 @@ final class InspectorController: NSViewController, NSMenuDelegate, NSTextFieldDe
 
 		// A path has few spaces to break at.
 		pathField.lineBreakMode = .byCharWrapping
-		pathField.isSelectable = true
 		// Down the responder chain to the window's controller, as the menu item's is.
 		let reveal = NSButton(
 			title: String(localized: "Reveal in Finder"),
@@ -558,10 +553,7 @@ final class InspectorController: NSViewController, NSMenuDelegate, NSTextFieldDe
 			}
 			let control: NSView
 			if column.type == .date || column.type == .duration {
-				// An `observe` pass runs outside the dependencies this controller was made with.
-				control = withDependencies(from: self) {
-					dateEditor(column.name, kind: column.type, store: store)
-				}
+				control = dateEditor(column.name, kind: column.type, store: store)
 			} else if column.values.isEmpty {
 				let field = editableField(placeholder: String(localized: "None"))
 				field.delegate = self
@@ -694,7 +686,6 @@ private func removableRow(_ view: NSView, remove: @escaping @MainActor () -> Voi
 	return row
 }
 
-/// A heading over `views`.
 @MainActor
 private func section(_ title: String, _ views: [NSView]) -> NSStackView {
 	let title = heading(title)

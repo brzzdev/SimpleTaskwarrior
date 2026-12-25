@@ -1,4 +1,3 @@
-// The window over one Replica: a sidebar, the task table and an inspector, under a toolbar.
 public import AppKit
 import BookmarkClient
 import ComposableArchitecture
@@ -18,12 +17,10 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 	/// passes over an item with a submenu. Kept here, since a menu holds its delegate weakly.
 	public static let taskMenuDelegate: any NSMenuDelegate = SnoozeItemDelegate()
 
-	/// Read by the Remove menus' delegates too.
 	fileprivate let store: StoreOf<ReplicaFeature>
 
 	/// The alert on screen, for a failed write or a Done or Delete's question, so a store change
-	/// while
-	/// it's up doesn't show a second.
+	/// while it's up doesn't show a second.
 	private var alert: NSAlert?
 	private let commandItems = Dictionary(
 		uniqueKeysWithValues: ReplicaFeature.TaskCommand.all.map { command in
@@ -204,8 +201,7 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 
 	/// The task commands, then Set Project…, the tag commands, the dependency commands and Remove
 	/// Annotation, as the menu bar's Task menu and a row's context menu list them. An uppercase key
-	/// equivalent adds ⇧,
-	/// so Set Project… is ⌘⇧M.
+	/// equivalent adds ⇧, so Set Project… is ⌘⇧M.
 	public static func taskCommandMenuItems() -> [NSMenuItem] {
 		ReplicaFeature.TaskCommand.all.map { command in
 			let item = NSMenuItem(
@@ -243,13 +239,11 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 		]
 	}
 
-	/// Opens the menu of tasks the inspected task can come to depend on.
 	@objc
 	public func addDependency(_: Any?) {
 		inspector.chooseDependency()
 	}
 
-	/// Puts the cursor in the tag field for the selected tasks.
 	@objc
 	public func addTag(_: Any?) {
 		inspector.beginEditing(.tag)
@@ -265,7 +259,6 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 		store.send(.deleteButtonTapped)
 	}
 
-	/// Puts the cursor in the search field.
 	@objc
 	public func find(_: Any?) {
 		searchItem.beginSearchInteraction()
@@ -328,7 +321,6 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 		store.send(.redoButtonTapped)
 	}
 
-	/// Removes the annotation a Remove Annotation item names from the inspected task.
 	@objc
 	public func removeAnnotation(_ sender: Any?) {
 		guard
@@ -340,7 +332,6 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 		store.send(.annotationDeleteButtonTapped(id, entry: entry))
 	}
 
-	/// Removes the dependency a Remove Dependency item names from the inspected task.
 	@objc
 	public func removeDependency(_ sender: Any?) {
 		guard
@@ -352,7 +343,6 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 		store.send(.dependencyRemoveButtonTapped(id, dependency: dependency))
 	}
 
-	/// Removes the tag a Remove Tag item names from every selected task.
 	@objc
 	public func removeTag(_ sender: Any?) {
 		guard let tag = (sender as? NSMenuItem)?.representedObject as? String else {
@@ -575,15 +565,9 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 			do {
 				try await replicaClient.validate(directory)
 			} catch {
-				guard let self, alert == nil, let window else {
-					return
-				}
 				let alert = NSAlert()
 				alert.messageText = error.localizedDescription
-				self.alert = alert
-				alert.beginSheetModal(for: window) { [weak self] _ in
-					self?.alert = nil
-				}
+				self?.present(alert)
 				return
 			}
 			guard let self else {
@@ -591,8 +575,7 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 			}
 			// Only once validating, which can wait seconds on a held lock, is done: another window may
 			// have opened the folder meanwhile. This check and the store taking the folder as the
-			// window's
-			// run in one turn of the main actor, so none can open it in between.
+			// window's run in one turn of the main actor, so none can open it in between.
 			let folder = standardizedFolder(directory)
 			let other = NSApp.windows
 				.lazy
@@ -622,16 +605,31 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 		window.makeFirstResponder(responder)
 	}
 
-	/// Selects `view` alone in the sidebar, as a click on it does.
+	/// Shows `alert` as a sheet on the window, unless one is already up, and reports the button
+	/// clicked.
+	private func present(
+		_ alert: NSAlert,
+		onResponse: @escaping (NSApplication.ModalResponse) -> Void = { _ in },
+	) {
+		guard self.alert == nil, let window else {
+			return
+		}
+		self.alert = alert
+		alert.beginSheetModal(for: window) { [weak self] response in
+			guard let self else {
+				return
+			}
+			self.alert = nil
+			onResponse(response)
+		}
+	}
+
 	private func show(_ view: TaskView) {
 		store.send(.binding(.set(\.sidebarSelection, [.view(view)])))
 	}
 
 	/// Shows the alert for `failure` as a sheet on the window, and reports the button clicked.
 	private func beginAlert(for failure: ReplicaFeature.WriteFailure) {
-		guard alert == nil, let window else {
-			return
-		}
 		let alert = NSAlert()
 		alert.messageText = failure.title
 		alert.informativeText = failure.reason
@@ -641,12 +639,7 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 			alert.addButton(withTitle: String(localized: "Try Again"))
 			alert.addButton(withTitle: String(localized: "Cancel"))
 		}
-		self.alert = alert
-		alert.beginSheetModal(for: window) { [weak self] response in
-			guard let self else {
-				return
-			}
-			self.alert = nil
+		present(alert) { [store] response in
 			guard failure.retry != nil, response == .alertFirstButtonReturn else {
 				store.send(.writeFailureDismissed)
 				return
@@ -658,21 +651,13 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 	/// Asks as a sheet on the window whether to repair the chains `prompt` breaks, and reports the
 	/// answer.
 	private func beginAlert(for prompt: ReplicaFeature.ChainRepairPrompt) {
-		guard alert == nil, let window else {
-			return
-		}
 		let alert = NSAlert()
 		alert.messageText = prompt.title
 		alert.informativeText = prompt.message
 		alert.addButton(withTitle: String(localized: "Repair"))
 		alert.addButton(withTitle: String(localized: "Don't Repair"))
 		alert.addButton(withTitle: String(localized: "Cancel"))
-		self.alert = alert
-		alert.beginSheetModal(for: window) { [weak self] response in
-			guard let self else {
-				return
-			}
-			self.alert = nil
+		present(alert) { [store] response in
 			switch response {
 			case .alertFirstButtonReturn:
 				store.send(.repairChainButtonTapped)
@@ -689,7 +674,7 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 	/// Asks as a sheet on the window whether the Delete or edit `prompt` takes each Series, and about
 	/// the chains a Delete breaks, and reports the answer.
 	private func beginAlert(for prompt: ReplicaFeature.SeriesPrompt) {
-		guard alert == nil, let window else {
+		guard alert == nil, window != nil else {
 			return
 		}
 		let alert = NSAlert()
@@ -719,14 +704,9 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 		alert.addButton(withTitle: String(localized: "Cancel"))
 		let accessory = SeriesPromptAccessory(prompt: prompt) { [store] in store.send($0) }
 		alert.accessoryView = accessory
-		self.alert = alert
 		seriesPromptAccessory = accessory
-		alert.beginSheetModal(for: window) { [weak self] response in
-			guard let self else {
-				return
-			}
-			self.alert = nil
-			seriesPromptAccessory = nil
+		present(alert) { [store, weak self] response in
+			self?.seriesPromptAccessory = nil
 			guard response == .alertFirstButtonReturn else {
 				store.send(.seriesPromptDismissed)
 				return
@@ -738,9 +718,6 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 	/// Asks as a sheet on the window for the date Snooze › Custom… waits until, refusing text that
 	/// doesn't resolve as the inspector's Wait does, and reports it.
 	private func beginSnoozeDateAlert() {
-		guard alert == nil, let window else {
-			return
-		}
 		let alert = NSAlert()
 		alert.messageText = String(localized: "Snooze Until")
 		alert.informativeText = String(localized: "Enter a date, such as “3d”, “eow” or “2026-11-01”.")
@@ -753,12 +730,7 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 		snoozeButton.isEnabled = false
 		alert.accessoryView = accessory
 		alert.window.initialFirstResponder = accessory.field
-		self.alert = alert
-		alert.beginSheetModal(for: window) { [weak self] response in
-			guard let self else {
-				return
-			}
-			self.alert = nil
+		present(alert) { [store] response in
 			guard response == .alertFirstButtonReturn else {
 				return
 			}
@@ -829,7 +801,6 @@ public final class ReplicaWindowController: NSWindowController, NSMenuItemValida
 		return isEnabled
 	}
 
-	/// Checks `menuItem` where `isOn`, and enables it.
 	private func validate(_ menuItem: NSMenuItem, isOn: Bool) -> Bool {
 		menuItem.state = isOn ? .on : .off
 		return true

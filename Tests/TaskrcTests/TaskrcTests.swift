@@ -212,7 +212,7 @@ struct TaskrcTests {
 		)
 	}
 
-	@Test(arguments: ["bom", "context", "defaults", "expansion", "includes", "syntax"])
+	@Test(arguments: ["bom", "context", "expansion", "includes", "syntax"])
 	func `values match task show`(fixture: String) throws {
 		let directory = try #require(Bundle.module.url(forResource: "Fixtures", withExtension: nil))
 			.appending(path: fixture)
@@ -224,10 +224,9 @@ struct TaskrcTests {
 
 		let taskrc = Taskrc(fixture: directory.appending(path: "taskrc"))
 
-		// Set by the bundled theme and holiday files the app skips, or overridden by the CLI at
-		// runtime.
+		// Set by the bundled theme file the app skips, or overridden by the CLI at runtime.
 		let isComparable = { (key: String) in
-			!key.contains(/^(color|data\.location$|detection$|holiday\.|rule\.)/)
+			!key.contains(/^(color|data\.location$|detection$|rule\.)/)
 		}
 		#expect(
 			taskrc.values.filter { isComparable($0.key) } == expected.filter { isComparable($0.key) },

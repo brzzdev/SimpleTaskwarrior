@@ -14,8 +14,7 @@ struct ReplicaFeature {
 	@ObservableState
 	struct State: Equatable {
 		/// Every task a fixed view shows, ranked and in `sortOrder`, which the sidebar and search
-		/// narrow
-		/// to `rows`.
+		/// narrow to `rows`.
 		var allRows: [TaskRow] = []
 		/// Locates the Replica, and is re-saved, which the window's restorable state keeps, where it's
 		/// stale or the window is pointed at another folder.
@@ -39,8 +38,7 @@ struct ReplicaFeature {
 		/// like `sidebarSelection`, so closing it forgets them.
 		var hiddenTags: Set<String> = []
 		/// The task the inspector shows: the one selected task, kept by UUID until the selection
-		/// changes,
-		/// even once it leaves the table.
+		/// changes, even once it leaves the table.
 		var inspectedTask: Models.Task.ID?
 		var isNewTaskRowPresented = false
 		/// Set once reads of the Replica have failed for `readFailureDelay`, until one succeeds.
@@ -56,7 +54,8 @@ struct ReplicaFeature {
 		/// starts rather than once it commits, since that can wait seconds on the Replica's lock.
 		var leavingTasks: Set<Models.Task.ID> = []
 		/// Writes asked for while another was in progress or a write asked a question, written in order
-		/// once that ends. Only edits get here: every other write is disabled then.
+		/// once that ends. Only edits and a New Task whose row was already open get here: every other
+		/// write is disabled then.
 		var queuedWrites: [WriteAction] = []
 		/// Why reading the Replica fails, while it does. The window keeps the last tasks it read.
 		var readFailure: String?
@@ -148,8 +147,7 @@ struct ReplicaFeature {
 		}
 
 		/// The folder the window claims as its Replica's, which no other window opens: none once
-		/// another
-		/// window has the Replica.
+		/// another window has the Replica.
 		var claimedDirectory: URL? {
 			unavailable == .openElsewhere ? nil : directory
 		}
@@ -365,58 +363,8 @@ struct ReplicaFeature {
 		/// What repairing would do, as planned when the command was chosen: a line for each dependent.
 		var message: String
 		/// The templates whose Series a Delete takes with it.
-		var series: Set<Models.Task.ID>
+		var series: Set<Models.Task.ID> = []
 		var title: String
-
-		init(
-			command: TaskCommand,
-			ids: [Models.Task.ID],
-			message: String,
-			series: Set<Models.Task.ID> = [],
-			title: String,
-		) {
-			self.command = command
-			self.ids = ids
-			self.message = message
-			self.series = series
-			self.title = title
-		}
-
-		/// Asks about `chains`, naming each task by its description in `tasks`.
-		init(
-			chains: [WritePlan.RepairedChain],
-			command: TaskCommand,
-			ids: [Models.Task.ID],
-			series: Set<Models.Task.ID>,
-			tasks: [Models.Task.ID: [String: String]],
-		) {
-			self.init(
-				command: command,
-				ids: ids,
-				message: Self.message(for: chains, tasks: tasks),
-				series: series,
-				title: chains.count == 1
-					? String(localized: "Repair the Dependency Chain?")
-					: String(localized: "Repair \(chains.count) Dependency Chains?"),
-			)
-		}
-
-		/// A line for each dependent `chains` move, naming each task by its description in `tasks`.
-		static func message(
-			for chains: [WritePlan.RepairedChain],
-			tasks: [Models.Task.ID: [String: String]],
-		) -> String {
-			let quoted = { (id: Models.Task.ID) in "“\(tasks[id]?["description"] ?? "")”" }
-			let lines = chains.flatMap { chain in
-				let blocking = ListFormatter.localizedString(byJoining: chain.blocking.map(quoted))
-				return chain.blocked.map { blocked in
-					String(
-						localized: "\(quoted(blocked)) would depend on \(blocking) instead of \(quoted(chain.task)).",
-					)
-				}
-			}
-			return lines.joined(separator: "\n")
-		}
 	}
 
 	/// A Replica's folder and the other folder its Taskrc's `data.location` names, each standardized,
@@ -530,8 +478,7 @@ struct ReplicaFeature {
 		/// or choosing it from View › Hidden Tags.
 		case hiddenTagToggled(String)
 		/// Return, Tab or clicking away from an inspector field, or choosing from its menu, for the
-		/// tasks
-		/// it showed as you began typing.
+		/// tasks it showed as you began typing.
 		case inspectorFieldSubmitted([Models.Task.ID], TaskEdit)
 		case markPendingButtonTapped
 		case newTaskButtonTapped
@@ -684,8 +631,7 @@ struct ReplicaFeature {
 				state.directory = directory
 				// Another window pairing or detaching changes this window's Taskrc too. Subscribed
 				// here rather than in the effect, so the subscription exists before the first load reads
-				// the
-				// pairing and a change between the two can't be missed.
+				// the pairing and a change between the two can't be missed.
 				let changes = bookmarkClient.changes()
 				return .merge(
 					loadTaskrc(for: state),
@@ -1005,8 +951,6 @@ struct ReplicaFeature {
 		}
 	}
 
-	init() {}
-
 	/// Loads the Taskrc paired with the window's Replica, or else the CLI's default, and keeps it
 	/// current, replacing any load already running. Until the Taskrc parses, the window keeps the
 	/// Taskrc it runs on now.
@@ -1253,8 +1197,7 @@ struct ReplicaFeature {
 	}
 
 	/// The templates of the Series `applied` changes from `tasks`, by the templates themselves or
-	/// their
-	/// instances, leaving out `mask`, which records an instance's status, and `modified`.
+	/// their instances, leaving out `mask`, which records an instance's status, and `modified`.
 	private func changedSeries(
 		_ applied: [Models.Task.ID: [String: String]],
 		tasks: [Models.Task.ID: [String: String]],
@@ -1352,8 +1295,7 @@ struct ReplicaFeature {
 	}
 
 	/// Writes an inspector edit, of one task or several, to the tasks `ids`, keeping them in the
-	/// table
-	/// should the edit move them out.
+	/// table should the edit move them out.
 	private func edit(
 		_ ids: [Models.Task.ID],
 		_ edit: TaskEdit,
@@ -1536,9 +1478,8 @@ struct ReplicaFeature {
 	}
 
 	/// A choice for each Series the tasks `ids` are Recurrence instances of, in the order of the
-	/// first
-	/// of each, named by its template's description, or the instance's where the template is gone,
-	/// since `task delete` still takes the siblings then.
+	/// first of each, named by its template's description, or the instance's where the template is
+	/// gone, since `task delete` still takes the siblings then.
 	private func seriesChoices(
 		_ ids: [Models.Task.ID],
 		tasks: [Models.Task.ID: [String: String]],
@@ -1636,8 +1577,6 @@ struct ReplicaFeature {
 		return write(.edit(ids, .setInput("wait", text: text)), &state)
 	}
 
-	/// Ranks the Replica's tasks with the Taskrc the window runs on, decoding their UDAs, computing
-	/// their Urgency and sorting them into fixed views again, then sorts and narrows them.
 	/// Shows `snapshot`, unless it was read before the tasks shown.
 	private func loadTasks(_ snapshot: TaskSnapshot, _ state: inout State) {
 		state.isReplicaOpen = true
@@ -1651,6 +1590,8 @@ struct ReplicaFeature {
 		updateRows(&state)
 	}
 
+	/// Ranks the Replica's tasks with the Taskrc the window runs on, decoding their UDAs, computing
+	/// their Urgency and sorting them into fixed views again, then sorts and narrows them.
 	private func updateRows(_ state: inout State) {
 		let taskrc = state.runningTaskrc
 		let tasks = state.storedTasks.compactMap { Models.Task($0, udaTypes: taskrc.udaTypes) }
@@ -1870,6 +1811,44 @@ private func undoName(for action: WriteAction, udaColumns: [UDAColumn]) -> Strin
 
 	case let .stop(ids):
 		counted(ids, String(localized: "Stop Task"), String(localized: "Stop \(ids.count) Tasks"))
+	}
+}
+
+extension ReplicaFeature.ChainRepairPrompt {
+	/// Asks about `chains`, naming each task by its description in `tasks`.
+	init(
+		chains: [WritePlan.RepairedChain],
+		command: ReplicaFeature.TaskCommand,
+		ids: [Models.Task.ID],
+		series: Set<Models.Task.ID>,
+		tasks: [Models.Task.ID: [String: String]],
+	) {
+		self.init(
+			command: command,
+			ids: ids,
+			message: Self.message(for: chains, tasks: tasks),
+			series: series,
+			title: chains.count == 1
+				? String(localized: "Repair the Dependency Chain?")
+				: String(localized: "Repair \(chains.count) Dependency Chains?"),
+		)
+	}
+
+	/// A line for each dependent `chains` move, naming each task by its description in `tasks`.
+	static func message(
+		for chains: [WritePlan.RepairedChain],
+		tasks: [Models.Task.ID: [String: String]],
+	) -> String {
+		let quoted = { (id: Models.Task.ID) in "“\(tasks[id]?["description"] ?? "")”" }
+		let lines = chains.flatMap { chain in
+			let blocking = ListFormatter.localizedString(byJoining: chain.blocking.map(quoted))
+			return chain.blocked.map { blocked in
+				String(
+					localized: "\(quoted(blocked)) would depend on \(blocking) instead of \(quoted(chain.task)).",
+				)
+			}
+		}
+		return lines.joined(separator: "\n")
 	}
 }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PreToolUse(Bash) hook: steer `swift build` / `swift test` to the justfile,
-# which drives xcodebuild into DerivedData instead of a multi-GB local .build/.
+# which drives xcodebuild into .build/xcode. SwiftPM builds a second multi-GB tree beside it.
 input="$(cat)"
 
 if command -v jq >/dev/null 2>&1; then
@@ -46,9 +46,7 @@ executor='(^|[^[:alnum:]_.-])((/[^[:space:]]*/)?'"${shells}"'|\$\{?[A-Za-z_]*SHE
 # a word character. `.` and `-` stay out of both boundary classes so
 # `swiftlint`, `swift-format` and `build.log` don't trip it.
 #
-# Deliberately not matched: `swift package resolve` / `update`, which write
-# .build/ too but are the documented way to move the TCA26 branch pin
-# (docs/scaffolding.md). Clean up after those by hand.
+# Deliberately not matched: `swift package resolve` / `update`, which build nothing.
 before='(^|[^[:alnum:]_.-])'
 path='(/[^[:space:]]*/)?'
 after='([^[:alnum:]_.-]|$)'
@@ -62,7 +60,7 @@ elif printf '%s' "$raw" | grep -qE "$executor" && printf '%s' "$raw" | grep -qE 
 fi
 
 if [ "$blocked" = true ]; then
-	printf '%s' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Use `just build` / `just test` instead. Raw `swift build` / `swift test` create a multi-GB local .build/ folder; the justfile runs xcodebuild into DerivedData."}}'
+	printf '%s' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Use `just build` / `just test` instead. Raw `swift build` / `swift test` build a second multi-GB tree beside .build/xcode, which the justfile builds into."}}'
 fi
 
 exit 0

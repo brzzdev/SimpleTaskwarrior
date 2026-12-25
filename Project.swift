@@ -113,7 +113,7 @@ let project = Project(
 							echo "error: swiftlint not installed — run 'just tools'"
 							exit 1
 						fi
-						# `--config` makes a failed `parent_config` fetch fatal; see `just lint`.
+						# `--config` makes a failed `parent_config` fetch fatal; see `.swiftlint.yml`.
 						swiftlint --quiet --strict --config .swiftlint.yml
 						""",
 					name: "SwiftLint",

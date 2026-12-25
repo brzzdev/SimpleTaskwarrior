@@ -366,8 +366,7 @@ actor Replica {
 	}
 
 	/// Opens the Replica in `directory`, only where its database is `expected`, if given. Opens on
-	/// the
-	/// actor's queue, since opening waits on a held lock like any other call. The whole actor is
+	/// the actor's queue, since opening waits on a held lock like any other call. The whole actor is
 	/// built there, so only it crosses back to the caller, never the engine handle.
 	static func open(
 		directory: URL,
@@ -408,10 +407,9 @@ actor Replica {
 
 	/// Re-applies the Undo point last undone, through the same writes a plan makes, where nothing
 	/// has written since, stamping `modified` afresh as any change does. The engine checks the
-	/// point's properties just before it commits, as it does a plan's, so a CLI write landing after
-	/// the `data_version` check refuses the redo, but one landing between that check and the commit
-	/// still gets through, since TaskChampion can't make a commit conditional. One attempt only: a
-	/// redo that fails isn't offered again.
+	/// point's properties inside the commit's transaction, as it does a plan's, so a CLI write to
+	/// them landing after the `data_version` check refuses the redo. One attempt only: a redo that
+	/// fails isn't offered again.
 	func redo() throws -> UndoOutcome {
 		try checkIdentity()
 		guard let redoPoint, try engine.dataVersion() == redoPoint.dataVersion else {

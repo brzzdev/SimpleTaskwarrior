@@ -20,34 +20,5 @@
 			"tags": "Work,home"
 		}
 	},
-	"now": 1796210845,
-	"operations": [
-		{
-			"Update": {
-				"old_value": "1796210845",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:25.862206Z",
-				"uuid": "09794758-66ff-4ccb-98e2-071d61ca303c",
-				"value": "1796210845"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "Work,home",
-				"property": "tags",
-				"timestamp": "2026-12-02T11:27:25.862207Z",
-				"uuid": "09794758-66ff-4ccb-98e2-071d61ca303c",
-				"value": "Work"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "x",
-				"property": "tag_home",
-				"timestamp": "2026-12-02T11:27:25.862208Z",
-				"uuid": "09794758-66ff-4ccb-98e2-071d61ca303c",
-				"value": null
-			}
-		}
-	]
+	"now": 1796210845
 }

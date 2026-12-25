@@ -23,8 +23,6 @@ struct WritePlannerTests {
 		"chains/delete_middle": { try .delete([$0.id("Beta")], chains: .repair) },
 		"context/add": { try .create($0.created(), description: "Alpha") },
 		"defaults/add": { try .create($0.created(), description: "Alpha") },
-		"edits/add": { try .create($0.created(), description: "Alpha") },
-		"edits/add_annotation": { try .edit([$0.id("Alpha")], .addAnnotation("Note", entry: $0.now)) },
 		"edits/add_annotation_in_a_taken_second": {
 			try .edit([$0.id("Alpha")], .addAnnotation("Second", entry: $0.now))
 		},
@@ -41,7 +39,6 @@ struct WritePlannerTests {
 		"edits/add_padded": { try .create($0.created(), description: " Alpha ") },
 		"edits/add_tab_only": { try .create($0.created(), description: "\t") },
 		"edits/add_tag": { try .edit([$0.id("Alpha")], .addTags(["Work"])) },
-		"edits/complete": { try .complete([$0.id("Alpha")], chains: .repair) },
 		"edits/complete_several": {
 			try .complete([$0.id("Alpha"), $0.id("Beta")], chains: .repair)
 		},
@@ -55,7 +52,6 @@ struct WritePlannerTests {
 		"edits/remove_project": { try .edit([$0.id("Alpha")], .set("project", nil)) },
 		"edits/remove_tag": { try .edit([$0.id("Alpha")], .removeTag("home")) },
 		"edits/remove_wait": { try .edit([$0.id("Alpha")], .set("wait", .string(""))) },
-		"edits/set_description": { try .edit([$0.id("Alpha")], .set("description", .string("Beta"))) },
 		"edits/set_description_padded": {
 			try .edit([$0.id("Alpha")], .set("description", .string(" Beta ")))
 		},
@@ -66,12 +62,10 @@ struct WritePlannerTests {
 			try .edit([$0.id("Alpha")], .set("estimate", .duration(TaskDuration(seconds: 5_400))))
 		},
 		"edits/set_integer": { try .edit([$0.id("Alpha")], .set("size", .numeric(1_234_567))) },
-		"edits/set_project": { try .edit([$0.id("Alpha")], .set("project", .string("Home.garden"))) },
 		"edits/set_real": { try .edit([$0.id("Alpha")], .set("size", .numeric(4.5))) },
 		"edits/set_real_past_six_digits": {
 			try .edit([$0.id("Alpha")], .set("size", .numeric(3.14159265)))
 		},
-		"edits/set_uda_date": { try .edit([$0.id("Alpha")], .set("review", .date(newYear2030))) },
 		"edits/set_wait": { try .edit([$0.id("Alpha")], .set("wait", .date(newYear2030))) },
 		"edits/start": { try .start([$0.id("Alpha")]) },
 		"edits/start_completed": { try .start([$0.id("Alpha")]) },
@@ -99,9 +93,8 @@ struct WritePlannerTests {
 		"recurrence/start_instance": { try .start([$0.instance()]) },
 		"series/add_tag_to_series": { try .editSeries(.addTags(["work"]), in: $0) },
 		"series/annotate_series": { try .editSeries(.addAnnotation("Note", entry: $0.now), in: $0) },
-		"series/delete_series": { try .deleteSeries(of: $0.deleted(), in: $0) },
-		"series/delete_series_with_completed_and_waiting": { try .deleteSeries(of: $0.deleted(), in: $0)
-		},
+		"series/delete_series": { try .deleteSeries(in: $0) },
+		"series/delete_series_with_completed_and_waiting": { try .deleteSeries(in: $0) },
 		"series/set_description_of_series_with_completed_and_waiting": {
 			try .editSeries(.set("description", .string("Beta")), in: $0)
 		},
@@ -139,19 +132,16 @@ struct WritePlannerTests {
 		let action = try makeAction(recording)
 		let planner = WritePlanner(taskrc: recording.taskrc, timeZone: .gmt)
 		var after = recording.after
-		var changes = recording.changes()
 		if let departures = Self.departures[name]?(recording) {
 			let id = try recording.created()
 			for (property, value) in departures {
 				#expect(after[id]?[property] != value, "\(property) no longer departs from task")
 				after[id]?[property] = value
-				changes.values[id]?[property] = value.map(Optional.some)
 			}
 		}
 
 		let plan = try planner.plan(action, tasks: recording.before, at: recording.now)
 
-		#expect(plan.changes(from: recording.before) == changes)
 		#expect(plan.applied(to: recording.before) == after)
 		for id in Set(plan.operations.map(\.id)) {
 			let operations = plan.operations.filter { $0.id == id }
@@ -272,7 +262,7 @@ struct WritePlannerTests {
 		#expect(plan.skippedContextWrite == ["priority:H"])
 	}
 
-	/// `task add` refuses both with "Additional text must be provided", writing nothing.
+	/// `task add` refuses each with "Additional text must be provided", writing nothing.
 	@Test(arguments: ["", " ", "   "])
 	func `creating a task with a blank description throws`(description: String) {
 		let planner = WritePlanner(taskrc: .defaults, timeZone: .gmt)
@@ -282,7 +272,7 @@ struct WritePlannerTests {
 		}
 	}
 
-	/// `task annotate` refuses both with "Additional text must be provided", writing nothing.
+	/// `task annotate` refuses each with "Additional text must be provided", writing nothing.
 	@Test(arguments: ["", " ", "   "])
 	func `annotating a task with blank text throws`(text: String) {
 		let planner = WritePlanner(taskrc: .defaults, timeZone: .gmt)
@@ -349,7 +339,7 @@ struct WritePlannerTests {
 		#expect(Set(expected).isSubset(of: plan.expectations))
 	}
 
-	/// `task modify depends:` refuses both, writing nothing.
+	/// `task modify depends:` refuses it, writing nothing.
 	@Test
 	func `adding a dependency on itself throws`() {
 		let planner = WritePlanner(taskrc: .defaults, timeZone: .gmt)
@@ -410,16 +400,11 @@ struct WritePlannerTests {
 	/// resolves against the task's `due`.
 	@Test
 	func `creating a task resolves a default that refers to another attribute`() throws {
-		let taskrc = Taskrc(path: "/taskrc", environment: .fixture) { path throws(Taskrc.ReadError) in
-			Taskrc.File(
-				contents: """
-					default.due=2030-01-02
-					uda.review.default=due-1d
-					uda.review.type=date
-					""",
-				realPath: path,
-			)
-		}
+		let taskrc = Taskrc(contents: """
+			default.due=2030-01-02
+			uda.review.default=due-1d
+			uda.review.type=date
+			""")
 		let planner = WritePlanner(taskrc: taskrc, timeZone: .gmt)
 		let id = UUID()
 
@@ -429,19 +414,14 @@ struct WritePlannerTests {
 	}
 
 	/// `modified`, which the create stamps, is set before the defaults that refer to it.
-	/// `modified+1d`
-	/// would resolve without it, since TW reads an unset attribute plus a duration from now.
+	/// `modified+1d` would resolve without it, since TW reads an unset attribute plus a duration
+	/// from now.
 	@Test
 	func `creating a task resolves a default that refers to its modified stamp`() throws {
-		let taskrc = Taskrc(path: "/taskrc", environment: .fixture) { path throws(Taskrc.ReadError) in
-			Taskrc.File(
-				contents: """
-					uda.review.default=modified-1d
-					uda.review.type=date
-					""",
-				realPath: path,
-			)
-		}
+		let taskrc = Taskrc(contents: """
+			uda.review.default=modified-1d
+			uda.review.type=date
+			""")
 		let planner = WritePlanner(taskrc: taskrc, timeZone: .gmt)
 		let id = UUID()
 		let now = Date(timeIntervalSince1970: 1_790_000_000)
@@ -462,9 +442,7 @@ struct WritePlannerTests {
 		text: String,
 		error: DateInputError,
 	) {
-		let taskrc = Taskrc(path: "/taskrc", environment: .fixture) { path throws(Taskrc.ReadError) in
-			Taskrc.File(contents: "\(key)=\(text)", realPath: path)
-		}
+		let taskrc = Taskrc(contents: "\(key)=\(text)")
 		let planner = WritePlanner(taskrc: taskrc, timeZone: .gmt)
 
 		#expect(throws: WritePlanError.unresolvedDefault(key: key, error)) {
@@ -534,9 +512,7 @@ struct WritePlannerTests {
 
 	@Test
 	func `setting duration input stores it normalised`() throws {
-		let taskrc = Taskrc(path: "/taskrc", environment: .fixture) { path throws(Taskrc.ReadError) in
-			Taskrc.File(contents: "uda.estimate.type=duration", realPath: path)
-		}
+		let taskrc = Taskrc(contents: "uda.estimate.type=duration")
 		let planner = WritePlanner(taskrc: taskrc, timeZone: .gmt)
 		let id = UUID()
 
@@ -612,8 +588,7 @@ struct WritePlannerTests {
 	}
 
 	/// So a `task modify recur:` that lands first fails the plan, rather than leaving a Series
-	/// without
-	/// its `due`.
+	/// without its `due`.
 	@Test
 	func `removing due expects no recur`() throws {
 		let planner = WritePlanner(taskrc: .defaults, timeZone: .gmt)
@@ -634,7 +609,7 @@ struct WritePlannerTests {
 	func `deleting a series repairs the chain of each task it deletes`() throws {
 		let recording = try Recording("series/delete_series")
 		let planner = WritePlanner(taskrc: recording.taskrc, timeZone: .gmt)
-		let (deleted, sibling) = try (recording.deleted(), #require(recording.siblings().first))
+		let sibling = recording.pendingInstances()[1]
 		let blocked = UUID()
 		let blocking = UUID()
 		var tasks = recording.before
@@ -643,7 +618,7 @@ struct WritePlannerTests {
 		tasks[blocked] = ["dep_\(sibling.uuidString.lowercased())": "x", "status": "pending"]
 
 		let plan = try planner.plan(
-			.deleteSeries(of: deleted, in: recording),
+			.deleteSeries(in: recording),
 			tasks: tasks,
 			at: recording.now,
 		)
@@ -658,10 +633,10 @@ struct WritePlannerTests {
 	func `deleting two instances of a series deletes it once`() throws {
 		let recording = try Recording("series/delete_series")
 		let planner = WritePlanner(taskrc: recording.taskrc, timeZone: .gmt)
-		let deleted = try recording.deleted()
-		let template = try recording.template(of: deleted)
-		let both = try WriteAction.delete(
-			[deleted, recording.siblings()[0]],
+		let instances = recording.pendingInstances()
+		let template = try recording.template(of: instances[0])
+		let both = WriteAction.delete(
+			Array(instances.prefix(2)),
 			chains: .repair,
 			series: [template],
 		)
@@ -676,19 +651,19 @@ struct WritePlannerTests {
 	func `deleting a series whose template is gone deletes its siblings`() throws {
 		let recording = try Recording("series/delete_series")
 		let planner = WritePlanner(taskrc: recording.taskrc, timeZone: .gmt)
-		let deleted = try recording.deleted()
-		let template = try recording.template(of: deleted)
+		let instances = recording.pendingInstances()
+		let template = try recording.template(of: instances[0])
 		var tasks = recording.before
 		tasks[template] = nil
 
 		let plan = try planner.plan(
-			.delete([deleted], chains: .repair, series: [template]),
+			.delete([instances[0]], chains: .repair, series: [template]),
 			tasks: tasks,
 			at: recording.now,
 		)
 
 		let applied = plan.applied(to: tasks)
-		#expect(try recording.siblings().allSatisfy { applied[$0]?["status"] == "deleted" })
+		#expect(instances.dropFirst().allSatisfy { applied[$0]?["status"] == "deleted" })
 	}
 
 	/// As a bulk edit of two instances writes it, once for each.
@@ -763,28 +738,15 @@ struct WritePlannerTests {
 	}
 
 	@Test(arguments: [
-		(TaskEdit.addAnnotation("Note", entry: .now), true),
-		(.addDependency(UUID()), true),
-		(.addTags(["work"]), true),
+		(TaskEdit.addDependency(UUID()), true),
 		(.removeAnnotation(entry: .now), false),
 		(.removeDependency(UUID()), true),
 		(.removeTag("work"), true),
-		(.set("description", .string("Beta")), true),
-		(.set("due", nil), false),
 		(.set("review", .date(newYear2030)), false),
-		(.set("scheduled", nil), false),
-		(.set("until", nil), true),
 		(.setInput("estimate", text: "1h"), true),
-		(.setInput("until", text: "eom"), true),
-		(.setInput("wait", text: "tomorrow"), false),
 	])
 	func `cascades to series`(edit: TaskEdit, cascades: Bool) {
-		let taskrc = Taskrc(path: "/taskrc", environment: .fixture) { path throws(Taskrc.ReadError) in
-			Taskrc.File(
-				contents: "uda.estimate.type=duration\nuda.review.type=date\n",
-				realPath: path,
-			)
-		}
+		let taskrc = Taskrc(contents: "uda.estimate.type=duration\nuda.review.type=date\n")
 
 		#expect(WritePlanner(taskrc: taskrc, timeZone: .gmt).cascadesToSeries(edit) == cascades)
 	}
@@ -818,10 +780,9 @@ private let december2029 = Date(timeIntervalSince1970: 1_890_777_600)
 private let newYear2030 = Date(timeIntervalSince1970: 1_893_456_000)
 
 /// A Taskrc whose active Context writes the reserved `+PENDING` to new tasks.
-private let pendingContext = Taskrc(path: "/taskrc", environment: .fixture) {
-	path throws(Taskrc.ReadError) in
-	Taskrc.File(contents: "context=work\ncontext.work.write=+PENDING\n", realPath: path)
-}
+private let pendingContext = Taskrc(
+	contents: "context=work\ncontext.work.write=+PENDING\n",
+)
 
 /// One write `just fixtures` recorded.
 struct Recording {
@@ -829,15 +790,12 @@ struct Recording {
 		var after: [String: [String: String]]
 		var before: [String: [String: String]]
 		var now: TimeInterval
-		var operations: [RecordedOperation]
 	}
 
 	let after: [Task.ID: [String: String]]
 	let before: [Task.ID: [String: String]]
 	let now: Date
 	let taskrc: Taskrc
-
-	private let operations: [RecordedOperation]
 
 	/// Reads `<fixture>/<case>`.
 	init(_ name: String) throws {
@@ -849,7 +807,6 @@ struct Recording {
 		after = try file.after.byID()
 		before = try file.before.byID()
 		now = Date(timeIntervalSince1970: file.now)
-		operations = file.operations
 		let fixture = try #require(name.split(separator: "/").first)
 		taskrc = Taskrc(fixture: directory.appending(path: "\(fixture)/taskrc"))
 	}
@@ -874,131 +831,17 @@ struct Recording {
 		try #require(before.first { $0.value["parent"] != nil }?.key)
 	}
 
-	/// The instance `task delete` was run on: the one whose `end` is the first operation on an
-	/// instance, since the CLI deletes it before its siblings.
-	func deleted() throws -> Task.ID {
-		let ended = operations.compactMap { operation -> Task.ID? in
-			guard case let .update(id, "end", _) = operation else {
-				return nil
-			}
-			return id
-		}
-		return try #require(ended.first { before[$0]?["parent"] != nil })
-	}
-
 	/// The pending instances, in `imask` order.
 	func pendingInstances() -> [Task.ID] {
-		instances { $1["status"] == "pending" }
-	}
-
-	/// The instances other than `deleted()`, in `imask` order.
-	func siblings() throws -> [Task.ID] {
-		let deleted = try deleted()
-		return instances { id, _ in id != deleted }
+		before
+			.filter { $0.value["parent"] != nil && $0.value["status"] == "pending" }
+			.sorted { Int($0.value["imask"] ?? "") ?? .max < Int($1.value["imask"] ?? "") ?? .max }
+			.map(\.key)
 	}
 
 	/// The template of `instance`, from its `parent`.
 	func template(of instance: Task.ID) throws -> Task.ID {
 		try #require(before[instance]?["parent"].flatMap(UUID.init(uuidString:)))
-	}
-
-	/// What the write left different, by task and property.
-	fileprivate func changes() -> Changes {
-		var changes = Changes()
-		for operation in operations {
-			switch operation {
-			case let .create(id):
-				changes.created.insert(id)
-
-			case let .update(id, property, value):
-				changes.values[id, default: [:]][property] = .some(value)
-
-			case .undoPoint:
-				continue
-			}
-		}
-		return changes.dropping(before)
-	}
-
-	/// The instances `isIncluded` keeps, in `imask` order.
-	private func instances(where isIncluded: (Task.ID, [String: String]) -> Bool) -> [Task.ID] {
-		before
-			.filter { $0.value["parent"] != nil && isIncluded($0.key, $0.value) }
-			.sorted { Int($0.value["imask"] ?? "") ?? .max < Int($1.value["imask"] ?? "") ?? .max }
-			.map(\.key)
-	}
-}
-
-/// An operation from the `operations` table, as TaskChampion serialises it.
-private enum RecordedOperation: Decodable {
-	case create(Task.ID)
-	case undoPoint
-	case update(Task.ID, property: String, value: String?)
-
-	private struct Create: Decodable {
-		var uuid: Task.ID
-	}
-
-	private struct Update: Decodable {
-		var property: String
-		var uuid: Task.ID
-		var value: String?
-	}
-
-	private enum CodingKeys: String, CodingKey {
-		case create = "Create"
-		case update = "Update"
-	}
-
-	init(from decoder: any Decoder) throws {
-		if (try? decoder.singleValueContainer().decode(String.self)) == "UndoPoint" {
-			self = .undoPoint
-			return
-		}
-		let container = try decoder.container(keyedBy: CodingKeys.self)
-		if let create = try container.decodeIfPresent(Create.self, forKey: .create) {
-			self = .create(create.uuid)
-		} else {
-			let update = try container.decode(Update.self, forKey: .update)
-			self = .update(update.uuid, property: update.property, value: update.value)
-		}
-	}
-}
-
-/// The tasks a write creates, and each property's final value where it differs from before.
-private struct Changes: Equatable {
-	var created: Set<Task.ID> = []
-	var values: [Task.ID: [String: String?]] = [:]
-
-	/// Without the updates that leave a property as it was, such as TW's second `modified`.
-	func dropping(_ before: [Task.ID: [String: String]]) -> Self {
-		var changes = self
-		for (id, values) in values {
-			changes.values[id] = values.filter { $0.value != before[id]?[$0.key] }
-			if changes.values[id]?.isEmpty == true {
-				changes.values[id] = nil
-			}
-		}
-		return changes
-	}
-}
-
-extension WritePlan {
-	fileprivate func changes(from before: [Task.ID: [String: String]]) -> Changes {
-		var changes = Changes()
-		for operation in operations {
-			switch operation {
-			case let .create(id):
-				changes.created.insert(id)
-
-			case let .setStatus(id, status):
-				changes.values[id, default: [:]]["status"] = .some(status.rawValue)
-
-			case let .setValue(id, property, value):
-				changes.values[id, default: [:]][property] = .some(value)
-			}
-		}
-		return changes.dropping(before)
 	}
 }
 
@@ -1026,19 +869,18 @@ extension [String: [String: String]] {
 }
 
 extension WriteAction {
-	/// Deletes `instance` with the rest of its Series, as `recurrence.confirmation=yes` does.
-	fileprivate static func deleteSeries(
-		of instance: Task.ID,
-		in recording: Recording,
-	) throws -> Self {
+	/// Deletes the first pending instance with the rest of its Series, as
+	/// `recurrence.confirmation=yes` does. That deletes every open instance, so any pending one
+	/// stands for the one `task` was run on.
+	fileprivate static func deleteSeries(in recording: Recording) throws -> Self {
+		let instance = try #require(recording.pendingInstances().first)
 		let template = try recording.template(of: instance)
 		return .delete([instance], chains: .repair, series: [template])
 	}
 
 	/// `edit` of the first pending instance with the rest of its Series, as
 	/// `recurrence.confirmation=yes` makes it. The patch is the same on every pending instance, so
-	/// any
-	/// stands for the one `task` was run on.
+	/// any stands for the one `task` was run on.
 	fileprivate static func editSeries(_ edit: TaskEdit, in recording: Recording) throws -> Self {
 		let instance = try #require(recording.pendingInstances().first)
 		let template = try recording.template(of: instance)

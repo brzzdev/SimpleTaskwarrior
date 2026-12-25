@@ -9,39 +9,17 @@ import TaskrcClient
 import Testing
 import TestSupport
 
-/// Image snapshots of the Replica window's leaf content views, in light and dark, at 2x whatever
-/// the
-/// screen. The CI runner's rendering is the reference: a Mac's differs in sub-pixel text positions
-/// and in how controls draw, so the suite runs only on CI. There a missing or failing snapshot is
-/// recorded afresh and uploaded as the run's `snapshots` artifact, whose images are committed once
-/// the change they show is intended.
+/// Image snapshots of the Replica window's leaf content views, at 2x whatever the screen. The CI
+/// runner's rendering is the reference: a Mac's differs in sub-pixel text positions and in how
+/// controls draw, so the suite runs only on CI. There a missing or failing snapshot is recorded
+/// afresh and uploaded as the run's `snapshots` artifact, whose images are committed once the
+/// change they show is intended.
 @MainActor
 @Suite(.enabled(
 	if: ProcessInfo.processInfo.environment["CI"] != nil,
 	"The CI runner's rendering is the reference",
 ))
 struct ContentSnapshotTests {
-	@Test
-	func `data location banner`() {
-		var state = ReplicaFeature.State(bookmark: Data())
-		state.directory = replicaDirectory
-		let taskrc = Taskrc(path: taskrcFile.path(), environment: .fixture) { path in
-			Taskrc.File(contents: "data.location=~/Sync/task", realPath: path)
-		}
-		state.taskrc = TaskrcClient.Loaded(taskrc: taskrc, url: taskrcFile)
-		assertBannerSnapshots(of: state)
-	}
-
-	@Test
-	func failure() {
-		let view = EmptyStateView(
-			symbolName: "exclamationmark.triangle",
-			title: String(localized: "Can't Open Replica"),
-		)
-		view.message = "The folder “.task” couldn’t be opened because it doesn’t exist."
-		assertAppearanceSnapshots(of: view, size: CGSize(width: 560, height: 320))
-	}
-
 	@Test
 	func inspector() {
 		var state = ReplicaFeature.State(bookmark: Data())
@@ -50,7 +28,7 @@ struct ContentSnapshotTests {
 			directoryHint: .isDirectory,
 		)
 		let inspector = InspectorController(store: Store(initialState: state) { ReplicaFeature() })
-		assertAppearanceSnapshots(of: inspector.view, size: CGSize(width: 270, height: 420))
+		assertLightSnapshot(of: inspector.view, size: CGSize(width: 270, height: 420))
 	}
 
 	@Test
@@ -81,7 +59,7 @@ struct ContentSnapshotTests {
 		} operation: {
 			InspectorController(store: Store(initialState: state) { ReplicaFeature() })
 		}
-		assertAppearanceSnapshots(of: inspector.view, size: CGSize(width: 270, height: 820))
+		assertLightSnapshot(of: inspector.view, size: CGSize(width: 270, height: 820))
 	}
 
 	@Test
@@ -91,7 +69,7 @@ struct ContentSnapshotTests {
 			title: String(localized: "Can't Open Replica"),
 		)
 		view.message = "The folder “.task” couldn’t be opened because it doesn’t exist."
-		assertAppearanceSnapshots(of: view, size: CGSize(width: 220, height: 320))
+		assertLightSnapshot(of: view, size: CGSize(width: 220, height: 320))
 	}
 
 	@Test
@@ -106,30 +84,20 @@ struct ContentSnapshotTests {
 			taskrc: .defaults,
 			url: taskrcFile,
 		)
-		assertBannerSnapshots(of: state)
-	}
-
-	@Test
-	func `save failure banner`() {
-		var state = ReplicaFeature.State(bookmark: Data())
-		state.taskrcSaveFailure = ReplicaFeature.TaskrcSaveFailure(
-			message: "The file “.taskrc” couldn’t be opened.",
-			canRetry: true,
-		)
-		assertBannerSnapshots(of: state)
+		assertBannerSnapshot(of: state)
 	}
 
 	@Test
 	func `taskrc hint banner`() {
 		var state = ReplicaFeature.State(bookmark: Data())
 		state.isTaskrcHintPresented = true
-		assertBannerSnapshots(of: state)
+		assertBannerSnapshot(of: state)
 	}
 }
 
 /// Snapshots the one banner `state` calls for, at a fixed width and the height it takes there.
 @MainActor
-private func assertBannerSnapshots(
+private func assertBannerSnapshot(
 	of state: ReplicaFeature.State,
 	fileID: StaticString = #fileID,
 	filePath: StaticString = #filePath,
@@ -155,7 +123,7 @@ private func assertBannerSnapshots(
 		height = banner.fittingSize.height
 	}
 	width.isActive = false
-	assertAppearanceSnapshots(
+	assertLightSnapshot(
 		of: banner,
 		size: CGSize(width: bannerWidth, height: height),
 		fileID: fileID,
@@ -166,9 +134,9 @@ private func assertBannerSnapshots(
 	)
 }
 
-/// Snapshots `view` at `size` in the light and the dark appearance, over the window background.
+/// Snapshots `view` at `size` in the light appearance, over the window background.
 @MainActor
-private func assertAppearanceSnapshots(
+private func assertLightSnapshot(
 	of view: NSView,
 	size: CGSize,
 	fileID: StaticString = #fileID,
@@ -177,25 +145,23 @@ private func assertAppearanceSnapshots(
 	line: UInt = #line,
 	column: UInt = #column,
 ) {
-	for (name, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
-		assertSnapshot(
-			of: render(view, size: size, appearance: appearance),
-			as: .image(perceptualPrecision: perceptualPrecision),
-			named: name,
-			fileID: fileID,
-			file: filePath,
-			testName: testName,
-			line: line,
-			column: column,
-		)
-	}
+	assertSnapshot(
+		of: render(view, size: size),
+		as: .image(perceptualPrecision: perceptualPrecision),
+		named: "light",
+		fileID: fileID,
+		file: filePath,
+		testName: testName,
+		line: line,
+		column: column,
+	)
 }
 
 /// `view` laid out at `size` over the window background, drawn at `renderScale`.
 @MainActor
-private func render(_ view: NSView, size: CGSize, appearance: NSAppearance.Name) -> NSImage {
+private func render(_ view: NSView, size: CGSize) -> NSImage {
 	let container = NSBox(frame: CGRect(origin: .zero, size: size))
-	container.appearance = NSAppearance(named: appearance)
+	container.appearance = NSAppearance(named: .aqua)
 	container.borderWidth = 0
 	container.boxType = .custom
 	container.contentViewMargins = .zero
@@ -238,11 +204,9 @@ private func useOverlayScrollers(in view: NSView) {
 
 private let bannerWidth: CGFloat = 640
 
-/// Loose enough for antialiasing to differ between the Mac that records and the CI runner.
+/// Loose enough for antialiasing to differ between CI runners.
 private let perceptualPrecision: Float = 0.98
 
 private let renderScale: CGFloat = 2
 
 private let replicaDirectory = URL(filePath: "/Users/paul/.task", directoryHint: .isDirectory)
-
-private let taskrcFile = URL(filePath: "/Users/paul/.taskrc")

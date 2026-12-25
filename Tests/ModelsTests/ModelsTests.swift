@@ -26,7 +26,9 @@ struct ModelsTests {
 		)
 
 		for var exported in try fixture.export() {
-			exported["urgency"] = nil
+			for key in ["end", "imask", "modified", "rtype", "urgency"] {
+				exported[key] = nil
+			}
 			guard case let .string(uuid) = exported["uuid"] else {
 				Issue.record("an exported task has no UUID")
 				continue
@@ -42,11 +44,10 @@ struct ModelsTests {
 			properties: ["status": "waiting"],
 			udaTypes: [:],
 			uuid: UUID().uuidString,
-			workingSetID: 1,
+			workingSetID: nil,
 		)
 
 		#expect(task?.status == .pending)
-		#expect(task?.workingSetID == 1)
 	}
 
 	@Test(arguments: fixtures)
@@ -159,7 +160,7 @@ private enum ExportValue: Decodable, Equatable {
 		}
 	}
 
-	/// The fields `task export` writes for `task`, besides `urgency`.
+	/// The fields `task export` writes for `task`, besides those the app never reads.
 	static func fields(of task: Models.Task) -> [String: Self] {
 		var fields: [String: Self] = [
 			"description": .string(task.description),
@@ -169,9 +170,7 @@ private enum ExportValue: Decodable, Equatable {
 		]
 		let dates = [
 			"due": task.due,
-			"end": task.end,
 			"entry": task.entry,
-			"modified": task.modified,
 			"scheduled": task.scheduled,
 			"start": task.start,
 			"until": task.until,
@@ -185,14 +184,13 @@ private enum ExportValue: Decodable, Equatable {
 			"parent": task.parent,
 			"project": task.project,
 			"recur": task.recur,
-			"rtype": task.rtype,
 			"template": task.template,
 		]
 		for case let (key, string?) in strings {
 			fields[key] = .string(string)
 		}
-		for case let (key, number?) in ["imask": task.imask, "last": task.last] {
-			fields[key] = Double(number).map(Self.number)
+		if let last = task.last {
+			fields["last"] = Double(last).map(Self.number)
 		}
 		if !task.annotations.isEmpty {
 			fields["annotations"] = .annotations(

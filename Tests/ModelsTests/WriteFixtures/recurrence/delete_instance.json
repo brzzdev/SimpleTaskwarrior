@@ -46,52 +46,5 @@
 			"status": "recurring"
 		}
 	},
-	"now": 1796210849,
-	"operations": [
-		{
-			"Update": {
-				"old_value": "1796210849",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:29.231673Z",
-				"uuid": "99032596-3ff7-4bd9-9c82-fc6e791f111a",
-				"value": "1796210849"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "-",
-				"property": "mask",
-				"timestamp": "2026-12-02T11:27:29.231674Z",
-				"uuid": "99032596-3ff7-4bd9-9c82-fc6e791f111a",
-				"value": "X"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "1796210849",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:29.232185Z",
-				"uuid": "4cc56bf2-4712-4217-859e-f86680dfa3f7",
-				"value": "1796210849"
-			}
-		},
-		{
-			"Update": {
-				"old_value": null,
-				"property": "end",
-				"timestamp": "2026-12-02T11:27:29.232185Z",
-				"uuid": "4cc56bf2-4712-4217-859e-f86680dfa3f7",
-				"value": "1796210849"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "pending",
-				"property": "status",
-				"timestamp": "2026-12-02T11:27:29.232190Z",
-				"uuid": "4cc56bf2-4712-4217-859e-f86680dfa3f7",
-				"value": "deleted"
-			}
-		}
-	]
+	"now": 1796210849
 }

@@ -107,7 +107,6 @@ let package = Package(
 		.target(
 			name: "TestSupport",
 			dependencies: [
-				"Models",
 				"Taskrc",
 			],
 		),
