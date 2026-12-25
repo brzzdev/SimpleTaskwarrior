@@ -7,7 +7,6 @@ import ReplicaClient
 import Taskrc
 import TaskrcClient
 import Testing
-import TestSupport
 
 @MainActor
 struct ReplicaFeatureTests {

@@ -2,9 +2,8 @@
 
 `just fixtures` runs each `case_<name>` in a fixture's `cases.sh` against a fresh Replica under that
 fixture's `taskrc`, and records `<name>.json`: the second it ran in, and every task's properties before
-and after `task` 3.6 wrote. `WritePlannerTests` plans the same write and expects the same tasks after
-it, with `status` last, except where the app departs from the
-CLI on purpose:
+and after `task` 3.6 wrote. `WritePlannerTests` plans the same write and expects the same tasks
+after it, except where the app departs from the CLI on purpose:
 
 - **UDA defaults.** A date or duration `uda.<name>.default`, such as `tomorrow` or `90min`, resolves
   to a real value when a task is created. The CLI stores the text, which `task export` then drops.

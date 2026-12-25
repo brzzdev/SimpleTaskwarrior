@@ -7,7 +7,6 @@ import SnapshotTesting
 import Taskrc
 import TaskrcClient
 import Testing
-import TestSupport
 
 /// Image snapshots of the Replica window's leaf content views, at 2x whatever the screen. The CI
 /// runner's rendering is the reference: a Mac's differs in sub-pixel text positions and in how
