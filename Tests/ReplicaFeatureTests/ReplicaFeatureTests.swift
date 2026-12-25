@@ -595,7 +595,7 @@ struct ReplicaFeatureTests {
 
 		#expect(
 			try plans.value == [
-				WritePlanner(taskrc: taskrc, timeZone: .gmt).plan(
+				WritePlanner(taskrc: taskrc.taskrc, timeZone: .gmt).plan(
 					.delete([UUID(1)], chains: .leave, series: deletesSeries ? [UUID(0)] : []),
 					tasks: properties(of: stored),
 					at: now,
@@ -768,7 +768,7 @@ struct ReplicaFeatureTests {
 
 		#expect(
 			try plans.value == [
-				WritePlanner(taskrc: taskrc, timeZone: .gmt).plan(
+				WritePlanner(taskrc: taskrc.taskrc, timeZone: .gmt).plan(
 					.edit([UUID(1)], edit, series: includesSeries ? [UUID(0)] : []),
 					tasks: properties(of: stored),
 					at: now,
@@ -1401,7 +1401,6 @@ struct ReplicaFeatureTests {
 		let read = storedTask(0, "Read a book", workingSetID: 1)
 		let milk = storedTask(1, "Buy milk", workingSetID: 2)
 		let (commits, commit) = AsyncStream<Void>.makeStream()
-		let attempts = LockIsolated(0)
 		var initialState = try loadedState([read], selection: [UUID(0)])
 		initialState.searchText = "read"
 		let store = TestStore(initialState: initialState) {
@@ -1409,17 +1408,14 @@ struct ReplicaFeatureTests {
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { _, _, _ in
-				let attempt = attempts.withValue {
-					$0 += 1
-					return $0
-				}
+			$0.replicaClient.apply = { plan, _, _ in
+				let isCreate = plan.operations.first == .create(UUID(1))
 				for await _ in commits {
 					break
 				}
 				return ApplyOutcome(
 					isCommitted: true,
-					snapshot: snapshot(attempt == 1 ? [read] : [read, milk]),
+					snapshot: snapshot(isCreate ? [read, milk] : [read]),
 				)
 			}
 			$0.timeZone = .gmt
@@ -2390,7 +2386,7 @@ struct ReplicaFeatureTests {
 		await clock.advance(by: .seconds(60))
 		await store.receive(\.timerTicked) {
 			$0.allRows = try [row(call, urgency: 5), row(post), row(rent, at: time.value)]
-			$0.rows = $0.allRows
+			$0.rows = try [row(call, urgency: 5), row(post), row(rent, at: time.value)]
 		}
 
 		continuation.finish()
