@@ -46,25 +46,5 @@
 			"status": "recurring"
 		}
 	},
-	"now": 1796210850,
-	"operations": [
-		{
-			"Update": {
-				"old_value": "1796210850",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:30.506377Z",
-				"uuid": "7e706b43-3823-47e3-9c5e-3af83284e6f3",
-				"value": "1796210850"
-			}
-		},
-		{
-			"Update": {
-				"old_value": null,
-				"property": "start",
-				"timestamp": "2026-12-02T11:27:30.506377Z",
-				"uuid": "7e706b43-3823-47e3-9c5e-3af83284e6f3",
-				"value": "1796210850"
-			}
-		}
-	]
+	"now": 1796210850
 }

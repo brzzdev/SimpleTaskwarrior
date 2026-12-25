@@ -1,4 +1,3 @@
-// The sidebar: fixed views, the project tree and tags, which narrow the table, over the Context.
 import AppKit
 import ComposableArchitecture
 import SwiftNavigation
@@ -329,7 +328,6 @@ private final class SidebarNode {
 		item != nil && !isHidden
 	}
 
-	/// A section header.
 	init(title: String, children: [SidebarNode]) {
 		self.children = children
 		count = 0
@@ -401,7 +399,6 @@ extension SidebarItem {
 	}
 }
 
-/// A section's title.
 private final class HeaderCell: NSTableCellView {
 	init() {
 		super.init(frame: .zero)

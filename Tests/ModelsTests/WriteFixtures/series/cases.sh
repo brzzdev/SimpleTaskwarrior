@@ -1,5 +1,5 @@
 # Sourced by `just fixtures`. Each `case_<name>` builds a fresh Replica with `task`, with a daily
-# Series whose template a report has generated three instances of, then deletes or changes one with
+# Series whose template a report has generated four instances of, then deletes or changes one with
 # `act`, all within one second.
 
 # A daily Series due two days ago, so the template generates an instance for each day since.

@@ -4,10 +4,7 @@ import Foundation
 import struct Models.StoredTask
 import ReplicaClient
 @testable import ReplicaFeature
-import Taskrc
-import TaskrcClient
 import Testing
-import TestSupport
 
 @MainActor
 struct TaskTableControllerTests {
@@ -146,21 +143,11 @@ private let now = Date(timeIntervalSince1970: 1_790_000_000)
 
 /// A Taskrc defining a UDA, and a tag whose urgency is wider than the Urgency header, attached from
 /// a file so loading it doesn't offer the Taskrc hint.
-private let sizedTaskrc: TaskrcClient.Loaded = {
-	let taskrc = Taskrc(path: taskrcFile.path(), environment: .fixture) { path in
-		Taskrc.File(
-			contents: """
-				uda.size.type=string
-				uda.size.values=S,M,L
-				urgency.user.tag.wide.coefficient=-12345
-				""",
-			realPath: path,
-		)
-	}
-	return TaskrcClient.Loaded(taskrc: taskrc, url: taskrcFile)
-}()
-
-private let taskrcFile = URL(filePath: "/Users/paul/.taskrc")
+private let sizedTaskrc = attachedTaskrc("""
+	uda.size.type=string
+	uda.size.values=S,M,L
+	urgency.user.tag.wide.coefficient=-12345
+	""")
 
 /// Expects the shown columns to fill the table's width exactly, so there's no gap after the last
 /// and no horizontal scroller.

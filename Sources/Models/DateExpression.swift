@@ -277,7 +277,7 @@ struct DateExpression {
 			break
 		}
 		return switch references(name) {
-		case let .date(date): .date(Int(date.timeIntervalSince1970.rounded(.down)))
+		case let .date(date): .date(date.epoch)
 		case let .duration(duration): .duration(duration.seconds)
 		case let .text(text): .string(Array(text.utf8))
 		case nil: .string(Array(name.utf8))

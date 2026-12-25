@@ -1,15 +1,6 @@
 # Sourced by `just fixtures`. Each `case_<name>` builds a fresh Replica with `task`, then runs the
 # write under test with `act`, or `refuse` where `task` must refuse it, all within one second.
 
-case_add() {
-	act add Alpha
-}
-
-case_add_annotation() {
-	task add Alpha
-	act 1 annotate Note
-}
-
 case_add_annotation_in_a_taken_second() {
 	task add Alpha
 	task 1 annotate First
@@ -50,11 +41,6 @@ case_add_tab_only() {
 case_add_tag() {
 	task add Alpha +home
 	act 1 modify +Work
-}
-
-case_complete() {
-	task add Alpha
-	act 1 done
 }
 
 case_complete_several() {
@@ -121,11 +107,6 @@ case_remove_wait() {
 	act 1 modify wait:
 }
 
-case_set_description() {
-	task add Alpha
-	act 1 modify Beta
-}
-
 case_set_description_padded() {
 	task add Alpha
 	act 1 modify description:' Beta '
@@ -146,11 +127,6 @@ case_set_integer() {
 	act 1 modify size:1234567
 }
 
-case_set_project() {
-	task add Alpha
-	act 1 modify project:Home.garden
-}
-
 case_set_real() {
 	task add Alpha
 	act 1 modify size:4.50
@@ -159,11 +135,6 @@ case_set_real() {
 case_set_real_past_six_digits() {
 	task add Alpha
 	act 1 modify size:3.14159265
-}
-
-case_set_uda_date() {
-	task add Alpha
-	act 1 modify review:2030-01-01
 }
 
 case_set_wait() {

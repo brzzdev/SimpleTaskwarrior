@@ -49,8 +49,8 @@ just format    # SwiftFormat
 just lint      # SwiftLint
 ```
 
-> Raw `swift build` / `swift test` are intentionally blocked (they create a
-> multi-GB local `.build/`). Use the `just` recipes, which drive `xcodebuild`.
+> Use the `just` recipes, which drive `xcodebuild`, rather than raw `swift build` / `swift test`,
+> which build a second multi-GB tree beside `.build/xcode`. A hook blocks them under Claude Code.
 
 ## Architecture
 
@@ -66,7 +66,7 @@ Single SPM package, one module per concern, wired with
 | `TaskrcClient` | Loads, watches and reloads a window's Taskrc |
 | `BookmarkClient` | Bookmarks for Replicas and the Taskrcs paired with them |
 | `ReplicaFeature` | The window: sidebar, task table and inspector |
-| `App` | Scenes, Open Replica… and Choose Taskrc… |
+| `App` | The app delegate: a window for each Replica, the menu bar, Open Replica… and updates |
 | `TestSupport` | Fixtures shared by the test targets |
 
 The reasoning behind it is in [`GLOSSARY.md`](GLOSSARY.md) and

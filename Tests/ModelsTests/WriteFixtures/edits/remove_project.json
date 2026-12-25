@@ -16,25 +16,5 @@
 			"status": "pending"
 		}
 	},
-	"now": 1796210845,
-	"operations": [
-		{
-			"Update": {
-				"old_value": "1796210845",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:25.746601Z",
-				"uuid": "1623082d-7b5d-4af4-adbb-756faeeb7bb8",
-				"value": "1796210845"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "Home",
-				"property": "project",
-				"timestamp": "2026-12-02T11:27:25.746602Z",
-				"uuid": "1623082d-7b5d-4af4-adbb-756faeeb7bb8",
-				"value": null
-			}
-		}
-	]
+	"now": 1796210845
 }

@@ -54,7 +54,7 @@ struct WallClock {
 	private let calendar: Calendar
 
 	init(now: Date, timeZone: TimeZone) {
-		self.now = Int(now.timeIntervalSince1970.rounded(.down))
+		self.now = now.epoch
 		var calendar = Calendar(identifier: .gregorian)
 		calendar.timeZone = timeZone
 		self.calendar = calendar
@@ -95,7 +95,7 @@ struct WallClock {
 		guard let date = (utc ? Self.utcCalendar : calendar).date(from: components) else {
 			return 0
 		}
-		return Int(date.timeIntervalSince1970.rounded(.down))
+		return date.epoch
 	}
 
 	/// `localtime(now)` changed by `adjust`, back through `mktime`.
@@ -290,14 +290,14 @@ struct Datetime {
 			case "a":
 				parsed = dayOfWeek(Array(pig.remainder.prefix(3))) != -1
 				if parsed {
-					_ = pig.skip(characters: 3)
+					pig.skip(characters: 3)
 				}
 
 			case "b":
 				month = monthOfYear(Array(pig.remainder.prefix(3)))
 				parsed = month != -1
 				if parsed {
-					_ = pig.skip(characters: 3)
+					pig.skip(characters: 3)
 				}
 
 			case "A", "B":
@@ -914,12 +914,6 @@ struct Datetime {
 		if month != 0, !(1 ... 12).contains(month) {
 			return false
 		}
-		if week != 0, !(1 ... 53).contains(week) {
-			return false
-		}
-		if !settings.weekdays.contains(weekday) {
-			return false
-		}
 		if julian != 0, !(1 ... daysInYear(year)).contains(julian) {
 			return false
 		}
@@ -931,9 +925,6 @@ struct Datetime {
 			return false
 		}
 		if seconds != 0, !(1 ... secondsPerDay).contains(seconds) {
-			return false
-		}
-		if offset != 0, !(-secondsPerDay ... secondsPerDay).contains(offset) {
 			return false
 		}
 		return true
@@ -967,7 +958,7 @@ struct Datetime {
 		}
 
 		if week != 0 {
-			let january4 = dayOfWeek(year: year, month: 1, day: 4)
+			let january4 = floorDivision(daysFromCivil(year: year, month: 1, day: 4) + 4, 7).remainder
 			if settings.weekstart == 1 {
 				// https://en.wikipedia.org/wiki/ISO_week_date
 				julian = week * 7 + weekday - ((january4 == 0 ? 7 : january4) + 3)
@@ -1147,19 +1138,6 @@ private func monthOfYear(_ name: [UInt8]) -> Int {
 private func closeEnough(_ reference: String, _ attempt: [UInt8]) -> Bool {
 	let attempt = String(decoding: attempt, as: UTF8.self).lowercased()
 	return reference == attempt || (attempt.count >= 3 && reference.hasPrefix(attempt))
-}
-
-/// Zeller's congruence, as RFC 3339 has it: 0 is Sunday.
-private func dayOfWeek(year: Int, month: Int, day: Int) -> Int {
-	var year = year
-	var month = month - 2
-	if month < 1 {
-		month += 12
-		year -= 1
-	}
-	let century = year / 100
-	year %= 100
-	return ((26 * month - 2) / 10 + day + year + year / 4 + century / 4 + 5 * century) % 7
 }
 
 private func isLeapYear(_ year: Int) -> Bool {

@@ -75,24 +75,21 @@ struct Pig {
 	}
 
 	/// Skips `count` characters, or nothing when fewer remain.
-	mutating func skip(characters count: Int) -> Bool {
+	mutating func skip(characters count: Int) {
 		var index = cursor
 		for _ in 0 ..< count {
 			guard let next = Self.character(in: bytes, at: index) else {
-				return false
+				return
 			}
 			index = next.end
 		}
 		cursor = index
-		return true
 	}
 
-	mutating func skipWhitespace() -> Bool {
-		let start = cursor
+	mutating func skipWhitespace() {
 		while let next = Self.character(in: bytes, at: cursor), isUnicodeWhitespace(next.scalar) {
 			cursor = next.end
 		}
-		return cursor > start
 	}
 
 	/// Skips `literal` whole, or nothing. `ignoringCase` lowercases the text, not `literal`.

@@ -1,4 +1,3 @@
-// The task table: an NSTableView over the Replica's rows, whose layout AppKit autosaves.
 import AppKit
 import ComposableArchitecture
 import Models
@@ -424,8 +423,10 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 			}
 			fitColumnsToRows()
 		}
-		let selection = IndexSet(store.selection
-			.compactMap { rows.index(id: $0).map { $0 + rowOffset } })
+		let selection = IndexSet(
+			store.selection
+				.compactMap { rows.index(id: $0).map { $0 + rowOffset } },
+		)
 		if table.selectedRowIndexes != selection {
 			let added = selection.subtracting(table.selectedRowIndexes)
 			table.selectRowIndexes(selection, byExtendingSelection: false)
@@ -539,7 +540,6 @@ private let sampleRow: TaskRow = {
 	return TaskRow(isBlocked: true, task: task, udaColumns: [], urgency: 0, at: .now)!
 }()
 
-/// What a plain text cell shows for `column`.
 private func text(_ column: TaskColumn, of row: TaskRow) -> String {
 	switch column {
 	case .age:
@@ -603,7 +603,6 @@ private func udaText(_ value: UDAValue?) -> String {
 	}
 }
 
-/// One line of text, centred in its row.
 private final class TextCell: NSTableCellView {
 	init() {
 		super.init(frame: .zero)

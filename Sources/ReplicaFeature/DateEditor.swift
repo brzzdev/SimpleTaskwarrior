@@ -1,4 +1,3 @@
-// A date or duration attribute's field in the inspector, previewing what its text resolves to.
 import AppKit
 import ComposableArchitecture
 import Models

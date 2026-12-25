@@ -16,25 +16,5 @@
 			"status": "pending"
 		}
 	},
-	"now": 1796210845,
-	"operations": [
-		{
-			"Update": {
-				"old_value": "1796210845",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:25.336263Z",
-				"uuid": "e0ca7335-0281-44df-958c-607b46ff35ca",
-				"value": "1796210845"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "Note",
-				"property": "annotation_1796210845",
-				"timestamp": "2026-12-02T11:27:25.336264Z",
-				"uuid": "e0ca7335-0281-44df-958c-607b46ff35ca",
-				"value": null
-			}
-		}
-	]
+	"now": 1796210845
 }

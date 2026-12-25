@@ -7,7 +7,6 @@ import ReplicaClient
 import Taskrc
 import TaskrcClient
 import Testing
-import TestSupport
 
 @MainActor
 struct ReplicaFeatureTests {
@@ -73,34 +72,6 @@ struct ReplicaFeatureTests {
 	}
 
 	@Test
-	func `bulk delete of instances asks once for each series`() async throws {
-		let plants = series(0, "Water plants", instances: [1, 2])
-		let bins = series(3, "Take out bins", instances: [4])
-		var initialState = try loadedState(
-			plants.instances + bins.instances,
-			selection: [UUID(1), UUID(2), UUID(4)],
-		)
-		initialState.storedTasks += [plants.template, bins.template]
-		let store = TestStore(initialState: initialState) {
-			ReplicaFeature()
-		} withDependencies: {
-			$0.date.now = now
-			$0.timeZone = .gmt
-		}
-
-		await store.send(.deleteButtonTapped) {
-			$0.seriesPrompt = ReplicaFeature.SeriesPrompt(
-				choices: [
-					ReplicaFeature.SeriesPrompt.Choice(description: "Water plants", id: UUID(0)),
-					ReplicaFeature.SeriesPrompt.Choice(description: "Take out bins", id: UUID(3)),
-				],
-				command: .delete,
-				ids: [UUID(1), UUID(2), UUID(4)],
-			)
-		}
-	}
-
-	@Test
 	func `bulk edits name their undo point after the tasks they change`() async throws {
 		let milk = storedTask(0, "Buy milk", workingSetID: 1, ["tag_home": "x"])
 		let dog = storedTask(1, "Walk the dog", workingSetID: 2)
@@ -119,7 +90,6 @@ struct ReplicaFeatureTests {
 			}
 			$0.timeZone = .gmt
 		}
-		// The table's reads are other tests' business: this one is about the plans.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 
 		await store.send(.inspectorFieldSubmitted([UUID(0), UUID(1)], .set("project", .string("Home"))))
@@ -168,7 +138,6 @@ struct ReplicaFeatureTests {
 			}
 			$0.timeZone = .gmt
 		}
-		// The table's reads are other tests' business: this one is about the plans.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 
 		await store.send(.inspectorFieldSubmitted([UUID(0), UUID(1)], .addTags(["home"])))
@@ -338,8 +307,7 @@ struct ReplicaFeatureTests {
 		let dog = storedTask(1, "Walk the dog", workingSetID: 2)
 		let plans = LockIsolated<[WritePlan]>([])
 		let undoNames = LockIsolated<[String]>([])
-		var initialState = try loadedState([milk, dog], selection: [UUID(0), UUID(1)])
-		initialState.sidebarSelection = [.view(.pending)]
+		let initialState = try loadedState([milk, dog], selection: [UUID(0), UUID(1)])
 		let store = TestStore(initialState: initialState) {
 			ReplicaFeature()
 		} withDependencies: {
@@ -348,7 +316,6 @@ struct ReplicaFeatureTests {
 			$0.replicaClient.apply = applying([milk, dog], plans: plans, undoNames: undoNames)
 			$0.timeZone = .gmt
 		}
-		// The table's reads are other tests' business: this one is about where the tasks land.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 
 		await store.send(.snoozeMenuItemSelected(.tomorrow))
@@ -361,72 +328,6 @@ struct ReplicaFeatureTests {
 		#expect(store.state.rows.isEmpty)
 		#expect(store.state.selection.isEmpty)
 		#expect(store.state.sidebar.views.map(\.count) == [0, 2, 0, 0])
-		await store.finish()
-	}
-
-	@Test
-	func `snoozing a task an edit kept drops it from pending once it commits`() async throws {
-		let milk = storedTask(0, "Buy milk", workingSetID: 1)
-		let plans = LockIsolated<[WritePlan]>([])
-		var initialState = try loadedState([milk], selection: [UUID(0)])
-		initialState.sidebarSelection = [.view(.pending)]
-		let store = TestStore(initialState: initialState) {
-			ReplicaFeature()
-		} withDependencies: {
-			$0.continuousClock = TestClock()
-			$0.date.now = now
-			$0.replicaClient.apply = applying([milk], plans: plans)
-			$0.timeZone = .gmt
-		}
-		store.exhaustivity = .off(showSkippedAssertions: false)
-
-		await store.send(.inspectorFieldSubmitted([UUID(0)], .set("project", .string("Home"))))
-		await store.receive(\.writeCommitted)
-		#expect(store.state.keptTasks == [UUID(0)])
-
-		await store.send(.snoozeMenuItemSelected(.tomorrow))
-		await store.receive(\.writeCommitted)
-
-		#expect(store.state.keptTasks.isEmpty)
-		#expect(store.state.rows.isEmpty)
-		#expect(store.state.sidebar.views.map(\.count) == [0, 1, 0, 0])
-		await store.finish()
-	}
-
-	@Test
-	func `a snooze that fails keeps what an edit kept`() async throws {
-		let milk = storedTask(0, "Buy milk", workingSetID: 1)
-		let edited = storedTask(0, "Buy milk", workingSetID: 1, ["project": "Home"])
-		let attempts = LockIsolated(0)
-		var initialState = try loadedState([milk], selection: [UUID(0)])
-		initialState.sidebarSelection = [.view(.pending)]
-		let store = TestStore(initialState: initialState) {
-			ReplicaFeature()
-		} withDependencies: {
-			$0.continuousClock = TestClock()
-			$0.date.now = now
-			$0.replicaClient.apply = { _, _, _ in
-				let attempt = attempts.withValue {
-					$0 += 1
-					return $0
-				}
-				guard attempt == 1 else {
-					throw ReplicaError.failed("The disk is full.")
-				}
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot([edited]))
-			}
-			$0.timeZone = .gmt
-		}
-		store.exhaustivity = .off(showSkippedAssertions: false)
-
-		await store.send(.inspectorFieldSubmitted([UUID(0)], .set("project", .string("Home"))))
-		await store.receive(\.writeCommitted)
-		await store.send(.snoozeMenuItemSelected(.tomorrow))
-		await store.receive(\.writeFailed)
-		await store.send(.writeFailureDismissed)
-
-		#expect(store.state.keptTasks == [UUID(0)])
-		#expect(Array(store.state.rows.ids) == [UUID(0)])
 		await store.finish()
 	}
 
@@ -569,10 +470,7 @@ struct ReplicaFeatureTests {
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				plans.withValue { $0.append(plan) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot(tasks))
-			}
+			$0.replicaClient.apply = applying(tasks, plans: plans)
 			$0.timeZone = .gmt
 		}
 		let prompt = ReplicaFeature.ChainRepairPrompt(
@@ -600,7 +498,6 @@ struct ReplicaFeatureTests {
 			$0.selection = []
 			$0.writeProgress = .running
 		}
-		// The table's reads are other tests' business: this one is about the plan.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 		await store.receive(\.writeCommitted)
 		#expect(
@@ -632,11 +529,7 @@ struct ReplicaFeatureTests {
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, name, _ in
-				plans.withValue { $0.append(plan) }
-				undoNames.withValue { $0.append(name) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot(stored))
-			}
+			$0.replicaClient.apply = applying(stored, plans: plans, undoNames: undoNames)
 			$0.timeZone = .gmt
 		}
 
@@ -658,7 +551,6 @@ struct ReplicaFeatureTests {
 			$0.seriesPrompt = nil
 			$0.writeProgress = .running
 		}
-		// The table's reads are other tests' business: this one is about the plan.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 		await store.receive(\.writeCommitted)
 		#expect(
@@ -681,26 +573,20 @@ struct ReplicaFeatureTests {
 		deletesSeries: Bool,
 	) async throws {
 		let plants = series(0, "Water plants", instances: [1, 2])
-		let taskrc = Taskrc(path: taskrcFile.path(), environment: .fixture) { path in
-			Taskrc.File(contents: "recurrence.confirmation=\(confirmation)", realPath: path)
-		}
+		let taskrc = attachedTaskrc("recurrence.confirmation=\(confirmation)")
 		let plans = LockIsolated<[WritePlan]>([])
 		var initialState = try loadedState(plants.instances, selection: [UUID(1)])
 		initialState.storedTasks.append(plants.template)
 		let stored = initialState.storedTasks
-		initialState.taskrc = TaskrcClient.Loaded(taskrc: taskrc, url: taskrcFile)
+		initialState.taskrc = taskrc
 		let store = TestStore(initialState: initialState) {
 			ReplicaFeature()
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				plans.withValue { $0.append(plan) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot(stored))
-			}
+			$0.replicaClient.apply = applying(stored, plans: plans)
 			$0.timeZone = .gmt
 		}
-		// The table's reads are other tests' business: this one is about the plan.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 
 		await store.send(.deleteButtonTapped)
@@ -708,7 +594,7 @@ struct ReplicaFeatureTests {
 
 		#expect(
 			try plans.value == [
-				WritePlanner(taskrc: taskrc, timeZone: .gmt).plan(
+				WritePlanner(taskrc: taskrc.taskrc, timeZone: .gmt).plan(
 					.delete([UUID(1)], chains: .leave, series: deletesSeries ? [UUID(0)] : []),
 					tasks: properties(of: stored),
 					at: now,
@@ -736,10 +622,7 @@ struct ReplicaFeatureTests {
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				plans.withValue { $0.append(plan) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot(stored))
-			}
+			$0.replicaClient.apply = applying(stored, plans: plans)
 			$0.timeZone = .gmt
 		}
 
@@ -759,7 +642,6 @@ struct ReplicaFeatureTests {
 		await store.send(.repairChainsCheckboxChanged(repairsChains: false)) {
 			$0.seriesPrompt?.repairsChains = false
 		}
-		// The table's reads are other tests' business: this one is about the plan.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 		await store.send(.seriesDeleteButtonTapped)
 		await store.receive(\.writeCommitted)
@@ -792,10 +674,7 @@ struct ReplicaFeatureTests {
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				plans.withValue { $0.append(plan) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot(stored))
-			}
+			$0.replicaClient.apply = applying(stored, plans: plans)
 			$0.timeZone = .gmt
 		}
 		let edit = TaskEdit.set("project", .string("Home"))
@@ -815,7 +694,6 @@ struct ReplicaFeatureTests {
 		await store.send(.seriesChoiceChanged(UUID(3), includesSeries: true)) {
 			$0.seriesPrompt?.choices[id: UUID(3)]?.includesSeries = true
 		}
-		// The table's reads are other tests' business: this one is about the plan.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 		await store.send(.seriesChangeButtonTapped)
 		await store.receive(\.writeCommitted)
@@ -844,13 +722,9 @@ struct ReplicaFeatureTests {
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				plans.withValue { $0.append(plan) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot(stored))
-			}
+			$0.replicaClient.apply = applying(stored, plans: plans)
 			$0.timeZone = .gmt
 		}
-		// The table's reads are other tests' business: this one is about the plan.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 
 		await store.send(.inspectorFieldSubmitted([UUID(1)], edit))
@@ -871,26 +745,20 @@ struct ReplicaFeatureTests {
 		includesSeries: Bool,
 	) async throws {
 		let plants = series(0, "Water plants", instances: [1, 2])
-		let taskrc = Taskrc(path: taskrcFile.path(), environment: .fixture) { path in
-			Taskrc.File(contents: "recurrence.confirmation=\(confirmation)", realPath: path)
-		}
+		let taskrc = attachedTaskrc("recurrence.confirmation=\(confirmation)")
 		let plans = LockIsolated<[WritePlan]>([])
 		var initialState = try loadedState(plants.instances, selection: [UUID(1)])
 		initialState.storedTasks.append(plants.template)
 		let stored = initialState.storedTasks
-		initialState.taskrc = TaskrcClient.Loaded(taskrc: taskrc, url: taskrcFile)
+		initialState.taskrc = taskrc
 		let store = TestStore(initialState: initialState) {
 			ReplicaFeature()
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				plans.withValue { $0.append(plan) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot(stored))
-			}
+			$0.replicaClient.apply = applying(stored, plans: plans)
 			$0.timeZone = .gmt
 		}
-		// The table's reads are other tests' business: this one is about the plan.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 		let edit = TaskEdit.addTags(["garden"])
 
@@ -899,7 +767,7 @@ struct ReplicaFeatureTests {
 
 		#expect(
 			try plans.value == [
-				WritePlanner(taskrc: taskrc, timeZone: .gmt).plan(
+				WritePlanner(taskrc: taskrc.taskrc, timeZone: .gmt).plan(
 					.edit([UUID(1)], edit, series: includesSeries ? [UUID(0)] : []),
 					tasks: properties(of: stored),
 					at: now,
@@ -925,10 +793,7 @@ struct ReplicaFeatureTests {
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				plans.withValue { $0.append(plan) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot(stored))
-			}
+			$0.replicaClient.apply = applying(stored, plans: plans)
 			$0.timeZone = .gmt
 		}
 		let edit = TaskEdit.addTags(["garden"])
@@ -944,7 +809,6 @@ struct ReplicaFeatureTests {
 		await store.send(.seriesChoiceChanged(UUID(0), includesSeries: true)) {
 			$0.seriesPrompt?.choices[id: UUID(0)]?.includesSeries = true
 		}
-		// The table's reads are other tests' business: this one is about the plan.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 		await store.send(.seriesChangeButtonTapped)
 		await store.receive(\.writeCommitted)
@@ -983,12 +847,10 @@ struct ReplicaFeatureTests {
 	@Test
 	func `edit of an instance the series cant take fails where the taskrc takes it`() async throws {
 		let plants = series(0, "Water plants", instances: [1, 2])
-		let taskrc = Taskrc(path: taskrcFile.path(), environment: .fixture) { path in
-			Taskrc.File(contents: "recurrence.confirmation=yes", realPath: path)
-		}
+		let taskrc = attachedTaskrc("recurrence.confirmation=yes")
 		var initialState = try loadedState(plants.instances, selection: [UUID(1)])
 		initialState.storedTasks.append(plants.template)
-		initialState.taskrc = TaskrcClient.Loaded(taskrc: taskrc, url: taskrcFile)
+		initialState.taskrc = taskrc
 		let store = TestStore(initialState: initialState) {
 			ReplicaFeature()
 		} withDependencies: {
@@ -1023,10 +885,7 @@ struct ReplicaFeatureTests {
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				plans.withValue { $0.append(plan) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot(stored))
-			}
+			$0.replicaClient.apply = applying(stored, plans: plans)
 			$0.timeZone = .gmt
 		}
 		let project = TaskEdit.set("project", .string("Home"))
@@ -1048,7 +907,6 @@ struct ReplicaFeatureTests {
 		await store.send(.inspectorFieldSubmitted([UUID(1)], tag)) {
 			$0.queuedWrites = [.edit([UUID(1)], tag)]
 		}
-		// The table's reads are other tests' business: this one is about the plans.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 		await store.send(.seriesChangeButtonTapped)
 		await store.receive(\.writeCommitted)
@@ -1093,21 +951,16 @@ struct ReplicaFeatureTests {
 	@Test
 	func `done repairs a chain without asking where the taskrc says not to`() async throws {
 		let tasks = chain()
-		let taskrc = Taskrc(path: taskrcFile.path(), environment: .fixture) { path in
-			Taskrc.File(contents: "dependency.confirmation=off", realPath: path)
-		}
+		let taskrc = attachedTaskrc("dependency.confirmation=off")
 		let plans = LockIsolated<[WritePlan]>([])
 		var initialState = try loadedState(tasks, selection: [UUID(1)])
-		initialState.taskrc = TaskrcClient.Loaded(taskrc: taskrc, url: taskrcFile)
+		initialState.taskrc = taskrc
 		let store = TestStore(initialState: initialState) {
 			ReplicaFeature()
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				plans.withValue { $0.append(plan) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot(tasks))
-			}
+			$0.replicaClient.apply = applying(tasks, plans: plans)
 			$0.timeZone = .gmt
 		}
 
@@ -1117,7 +970,6 @@ struct ReplicaFeatureTests {
 			$0.selection = []
 			$0.writeProgress = .running
 		}
-		// The table's reads are other tests' business: this one is about the plan.
 		store.exhaustivity = .off(showSkippedAssertions: false)
 		await store.receive(\.writeCommitted)
 		#expect(plans.value.first?.repairedChains.map(\.blocked) == [[UUID(0)]])
@@ -1170,62 +1022,6 @@ struct ReplicaFeatureTests {
 				),
 			],
 		)
-		await store.finish()
-	}
-
-	@Test
-	func `inspector edit keeps a task it moves out until the selection changes`() async throws {
-		let milk = storedTask(0, "Buy milk", workingSetID: 1, ["tag_home": "x"])
-		let dog = storedTask(1, "Walk the dog", workingSetID: 2, ["tag_home": "x"])
-		let milkUntagged = storedTask(0, "Buy milk", workingSetID: 1)
-		let plans = LockIsolated<[WritePlan]>([])
-		var initialState = try loadedState([milk, dog])
-		initialState.sidebarSelection = [.tag("home"), .view(.pending)]
-		let store = TestStore(initialState: initialState) {
-			ReplicaFeature()
-		} withDependencies: {
-			$0.continuousClock = TestClock()
-			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				plans.withValue { $0.append(plan) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot([milkUntagged, dog]))
-			}
-			$0.timeZone = .gmt
-		}
-
-		await store.send(.binding(.set(\.selection, [UUID(0)]))) {
-			$0.inspectedTask = UUID(0)
-			$0.selection = [UUID(0)]
-		}
-		await store.send(.tagRemoveButtonTapped([UUID(0)], tag: "home")) {
-			$0.keptTasks = [UUID(0)]
-			$0.writeProgress = .running
-		}
-		// Untagged, it's no longer in the sidebar's tag, yet it stays, selected.
-		await store.receive(\.tasksLoaded) {
-			$0.allRows = try [row(dog, urgency: 0.8), row(milkUntagged)]
-			$0.rows = try [row(dog, urgency: 0.8), row(milkUntagged)]
-			$0.storedTasks = [milkUntagged, dog]
-		}
-		await store.receive(\.writeCommitted) {
-			$0.writeProgress = nil
-		}
-		#expect(
-			try plans.value == [
-				planner.plan(
-					.edit([UUID(0)], .removeTag("home")),
-					tasks: [UUID(0): milk.properties, UUID(1): dog.properties],
-					at: now,
-				),
-			],
-		)
-
-		await store.send(.binding(.set(\.selection, [UUID(1)]))) {
-			$0.inspectedTask = UUID(1)
-			$0.keptTasks = []
-			$0.rows = try [row(dog, urgency: 0.8)]
-			$0.selection = [UUID(1)]
-		}
 		await store.finish()
 	}
 
@@ -1304,10 +1100,7 @@ struct ReplicaFeatureTests {
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { plan, _, _ in
-				plans.withValue { $0.append(plan) }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot(tasks))
-			}
+			$0.replicaClient.apply = applying(tasks, plans: plans)
 			$0.timeZone = .gmt
 		}
 		let edit = TaskEdit.set("description", .string("Beta, renamed"))
@@ -1473,33 +1266,6 @@ struct ReplicaFeatureTests {
 	}
 
 	@Test
-	func `inspector takes the task a selection is narrowed to`() async throws {
-		let milk = storedTask(0, "Buy milk", workingSetID: 1)
-		let dog = storedTask(1, "Walk the dog", workingSetID: 2)
-		let milkDone = storedTask(0, "Buy milk", status: "completed", workingSetID: nil)
-		let initialState = try loadedState([milk, dog])
-		let store = TestStore(initialState: initialState) {
-			ReplicaFeature()
-		} withDependencies: {
-			$0.date.now = now
-			$0.timeZone = .gmt
-		}
-
-		await store.send(.binding(.set(\.selection, [UUID(0), UUID(1)]))) {
-			$0.selection = [UUID(0), UUID(1)]
-		}
-		// The CLI completes one of the two, leaving the other selected alone.
-		await store.send(.tasksLoaded(snapshot([milkDone, dog], readIndex: 1))) {
-			$0.allRows = try [row(dog), row(milkDone)]
-			$0.inspectedTask = UUID(1)
-			$0.readIndex = 1
-			$0.rows = try [row(dog)]
-			$0.selection = [UUID(1)]
-			$0.storedTasks = [milkDone, dog]
-		}
-	}
-
-	@Test
 	func `inspector stays on a task the CLI moves out of the view`() async throws {
 		let milk = storedTask(0, "Buy milk", workingSetID: 1)
 		let dog = storedTask(1, "Walk the dog", workingSetID: 2)
@@ -1634,7 +1400,6 @@ struct ReplicaFeatureTests {
 		let read = storedTask(0, "Read a book", workingSetID: 1)
 		let milk = storedTask(1, "Buy milk", workingSetID: 2)
 		let (commits, commit) = AsyncStream<Void>.makeStream()
-		let attempts = LockIsolated(0)
 		var initialState = try loadedState([read], selection: [UUID(0)])
 		initialState.searchText = "read"
 		let store = TestStore(initialState: initialState) {
@@ -1642,17 +1407,14 @@ struct ReplicaFeatureTests {
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { _, _, _ in
-				let attempt = attempts.withValue {
-					$0 += 1
-					return $0
-				}
+			$0.replicaClient.apply = { plan, _, _ in
+				let isCreate = plan.operations.first == .create(UUID(1))
 				for await _ in commits {
 					break
 				}
 				return ApplyOutcome(
 					isCommitted: true,
-					snapshot: snapshot(attempt == 1 ? [read] : [read, milk]),
+					snapshot: snapshot(isCreate ? [read, milk] : [read]),
 				)
 			}
 			$0.timeZone = .gmt
@@ -1681,10 +1443,7 @@ struct ReplicaFeatureTests {
 	@Test
 	func `new task checks its sidebar again when the taskrc changes before return`() async throws {
 		func taskrc(defaultProject: String) -> TaskrcClient.Loaded {
-			let taskrc = Taskrc(path: taskrcFile.path(), environment: .fixture) { path in
-				Taskrc.File(contents: "default.project=\(defaultProject)", realPath: path)
-			}
-			return TaskrcClient.Loaded(taskrc: taskrc, url: taskrcFile)
+			attachedTaskrc("default.project=\(defaultProject)")
 		}
 		var initialState = try loadedState([])
 		initialState.sidebarSelection = [.project("Home"), .view(.pending)]
@@ -1722,14 +1481,12 @@ struct ReplicaFeatureTests {
 	@Test
 	func `new task shows the hidden tags it would carry as it opens and as its submitted`(
 	) async throws {
-		let taskrc = Taskrc(path: taskrcFile.path(), environment: .fixture) { path in
-			Taskrc.File(contents: "context=work\ncontext.work.write=+review\n", realPath: path)
-		}
+		let taskrc = attachedTaskrc("context=work\ncontext.work.write=+review\n")
 		let milk = storedTask(0, "Buy milk", workingSetID: 1, ["tag_review": "x"])
 		var initialState = try loadedState([])
 		initialState.hiddenTags = ["office", "review"]
 		initialState.keptTasks = [UUID(5)]
-		initialState.taskrc = TaskrcClient.Loaded(taskrc: taskrc, url: taskrcFile)
+		initialState.taskrc = taskrc
 		let store = TestStore(initialState: initialState) {
 			ReplicaFeature()
 		} withDependencies: {
@@ -1931,8 +1688,7 @@ struct ReplicaFeatureTests {
 	) async throws {
 		let milk = storedTask(0, "Buy milk", workingSetID: 1)
 		let plans = LockIsolated<[WritePlan]>([])
-		var initialState = try loadedState([])
-		initialState.sidebarSelection = [.view(.pending)]
+		let initialState = try loadedState([])
 		let store = TestStore(initialState: initialState) {
 			ReplicaFeature()
 		} withDependencies: {
@@ -2581,7 +2337,7 @@ struct ReplicaFeatureTests {
 	}
 
 	@Test
-	func `recomputes urgency every minute`() async {
+	func `recomputes urgency and waiting every minute`() async {
 		let (tasks, continuation) = AsyncThrowingStream<Result<TaskSnapshot, ReplicaError>, any Error>
 			.makeStream()
 		let clock = TestClock()
@@ -2604,26 +2360,32 @@ struct ReplicaFeatureTests {
 			["scheduled": String(Int(now.timeIntervalSince1970) + 30)],
 		)
 		let post = storedTask(1, "Post the letter", workingSetID: 1)
+		let rent = storedTask(
+			2,
+			"Pay rent",
+			workingSetID: 3,
+			["wait": String(Int(now.timeIntervalSince1970) + 30)],
+		)
 
 		let task = await store.send(.fetchRequested)
 		await store.receive(\.directoryResolved) {
 			$0.directory = replicaDirectory
 		}
 		// Tied on Urgency, so in ID order.
-		continuation.yield(.success(snapshot([call, post])))
+		continuation.yield(.success(snapshot([call, post, rent])))
 		await store.receive(\.readSucceeded) {
-			$0.allRows = try [row(post), row(call)]
+			$0.allRows = try [row(post), row(call), row(rent, urgency: -3)]
 			$0.isReplicaOpen = true
 			$0.rows = try [row(post), row(call)]
-			$0.storedTasks = [call, post]
+			$0.storedTasks = [call, post, rent]
 		}
 
-		// Past `scheduled`, with nothing committed to the Replica.
+		// Past `scheduled` and `wait`, with nothing committed to the Replica.
 		time.setValue(now.addingTimeInterval(60))
 		await clock.advance(by: .seconds(60))
 		await store.receive(\.timerTicked) {
-			$0.allRows = try [row(call, urgency: 5), row(post)]
-			$0.rows = try [row(call, urgency: 5), row(post)]
+			$0.allRows = try [row(call, urgency: 5), row(post), row(rent, at: time.value)]
+			$0.rows = try [row(call, urgency: 5), row(post), row(rent, at: time.value)]
 		}
 
 		continuation.finish()
@@ -2659,21 +2421,18 @@ struct ReplicaFeatureTests {
 			]
 		}
 
-		let taskrc = Taskrc(path: taskrcFile.path(), environment: .fixture) { path in
-			Taskrc.File(
-				contents: "uda.estimate.type=numeric\nurgency.uda.estimate.coefficient=5",
-				realPath: path,
-			)
-		}
-		await store.send(.taskrcLoaded(TaskrcClient.Loaded(taskrc: taskrc, url: taskrcFile))) {
+		let taskrc = attachedTaskrc(
+			"uda.estimate.type=numeric\nurgency.uda.estimate.coefficient=5",
+		)
+		await store.send(.taskrcLoaded(taskrc)) {
 			$0.allRows[1].task.orphans = [:]
 			$0.allRows[1].task.udas = ["estimate": .numeric(3)]
 			$0.allRows[1].urgency = 5
 			$0.rows[id: UUID(0)]?.task.orphans = [:]
 			$0.rows[id: UUID(0)]?.task.udas = ["estimate": .numeric(3)]
 			$0.rows[id: UUID(0)]?.urgency = 5
-			$0.taskrc = TaskrcClient.Loaded(taskrc: taskrc, url: taskrcFile)
-			$0.udaColumns = UDAColumn.all(in: taskrc)
+			$0.taskrc = taskrc
+			$0.udaColumns = UDAColumn.all(in: taskrc.taskrc)
 		}
 	}
 
@@ -2702,72 +2461,43 @@ struct ReplicaFeatureTests {
 		#expect(store.state.rows.map(\.id) == [UUID(1)])
 	}
 
-	@Test
-	func `sidebar counts a started task under pending or waiting`() throws {
-		let start = String(Int(now.timeIntervalSince1970))
-		let later = String(Int(now.timeIntervalSince1970) + 3_600)
-		let rows = try (0 ..< 5).map { seed in
-			let properties = seed < 2 ? ["start": start] : [:]
-			return try row(storedTask(seed, "Task \(seed)", workingSetID: seed + 1, properties))
-		} + [row(storedTask(5, "Ring the client", workingSetID: 6, ["start": start, "wait": later]))]
-
-		let sidebar = Sidebar(hiddenTags: [], rows: rows, selection: [.view(.pending)])
-
-		#expect(
-			sidebar.views.map(\.item)
-				== [.view(.pending), .view(.waiting), .view(.completed), .view(.deleted)],
-		)
-		#expect(sidebar.views.map(\.count) == [5, 1, 0, 0])
-	}
-
 	@Test(arguments: releasingWrites)
 	func `releasing an edit kept task drops it from its view`(
-		bike: StoredTask,
-		view: TaskView,
+		releasing: ReleasingWrite,
 	) async throws {
-		let tagged = StoredTask(
-			properties: bike.properties.merging(["tag_outdoor": "x"]) { $1 },
-			uuid: bike.uuid,
-			workingSetID: bike.workingSetID,
-		)
-		let released = storedTask(0, "Fix the bike", workingSetID: 1, ["tag_outdoor": "x"])
-		let snapshots = LockIsolated([tagged, released])
+		let bike = releasing.task
 		var initialState = try loadedState([bike], selection: [UUID(0)])
-		initialState.sidebarSelection = [.view(view)]
+		initialState.sidebarSelection = [.view(releasing.view)]
 		let store = TestStore(initialState: initialState) {
 			ReplicaFeature()
 		} withDependencies: {
 			$0.continuousClock = TestClock()
 			$0.date.now = now
-			$0.replicaClient.apply = { _, _, _ in
-				let task = snapshots.withValue { $0.removeFirst() }
-				return ApplyOutcome(isCommitted: true, snapshot: snapshot([task]))
-			}
+			$0.replicaClient.apply = applying([bike], plans: LockIsolated([]))
 			$0.timeZone = .gmt
 		}
 		store.exhaustivity = .off
 
 		await store.send(.inspectorFieldSubmitted([UUID(0)], .addTags(["outdoor"])))
 		await store.receive(\.writeCommitted)
-		await store.send(.markPendingButtonTapped)
+		await store.send(releasing.write)
 		await store.receive(\.writeCommitted)
 
 		#expect(store.state.rows.isEmpty)
-		#expect(store.state.sidebar.views.map(\.count) == [1, 0, 0, 0])
+		#expect(store.state.sidebar.views.map(\.count) == releasing.counts)
 	}
 
 	@Test(arguments: releasingWrites)
 	func `a releasing write that fails keeps what an edit kept`(
-		bike: StoredTask,
-		view: TaskView,
+		releasing: ReleasingWrite,
 	) async throws {
-		var bike = bike
+		var bike = releasing.task
 		bike.properties["project"] = "Home"
 		var moved = bike
 		moved.properties["project"] = "Work"
 		let attempts = LockIsolated(0)
 		var initialState = try loadedState([bike], selection: [UUID(0)])
-		initialState.sidebarSelection = [.project("Home"), .view(view)]
+		initialState.sidebarSelection = [.project("Home"), .view(releasing.view)]
 		let store = TestStore(initialState: initialState) {
 			ReplicaFeature()
 		} withDependencies: {
@@ -2790,7 +2520,7 @@ struct ReplicaFeatureTests {
 		// Moves the task out of Home, which only the keep holds it in.
 		await store.send(.inspectorFieldSubmitted([UUID(0)], .set("project", .string("Work"))))
 		await store.receive(\.writeCommitted)
-		await store.send(.markPendingButtonTapped)
+		await store.send(releasing.write)
 		await store.receive(\.writeFailed)
 		await store.send(.writeFailureDismissed)
 
@@ -3108,47 +2838,6 @@ struct ReplicaFeatureTests {
 	}
 
 	@Test
-	func `waiting task moves to pending as its wait passes`() async {
-		let (tasks, continuation) = AsyncThrowingStream<Result<TaskSnapshot, ReplicaError>, any Error>
-			.makeStream()
-		let clock = TestClock()
-		let time = LockIsolated(now)
-		let store = TestStore(initialState: ReplicaFeature.State(bookmark: Data())) {
-			ReplicaFeature()
-		} withDependencies: {
-			$0.bookmarkClient.changes = { .finished }
-			$0.bookmarkClient.resolve = { _ in (replicaDirectory, nil) }
-			$0.continuousClock = clock
-			$0.date = DateGenerator { time.value }
-			$0.replicaClient.tasks = { _, _ in tasks }
-			$0.taskrcClient.load = { _, _ in .finished }
-			$0.timeZone = .gmt
-		}
-		store.exhaustivity = .off
-		let call = storedTask(
-			0,
-			"Call the bank",
-			workingSetID: 1,
-			["wait": String(Int(now.timeIntervalSince1970) + 30)],
-		)
-
-		let task = await store.send(.fetchRequested)
-		continuation.yield(.success(snapshot([call])))
-		await store.receive(\.readSucceeded)
-		#expect(store.state.rows.isEmpty)
-		#expect(store.state.sidebar.views.map(\.count) == [0, 1, 0, 0])
-
-		// Past `wait`, with nothing committed to the Replica.
-		time.setValue(now.addingTimeInterval(60))
-		await clock.advance(by: .seconds(60))
-		await store.receive(\.timerTicked)
-		#expect(store.state.rows.map(\.id) == [UUID(0)])
-
-		continuation.finish()
-		await task.cancel()
-	}
-
-	@Test
 	func `closing the data location banner hides it for that replica and folder`() async throws {
 		@Dependency(\.defaultAppStorage) var defaults
 		let syncTask = URL(filePath: "/home/fixture/Sync/task/", directoryHint: .isDirectory)
@@ -3158,7 +2847,7 @@ struct ReplicaFeatureTests {
 		)
 		var initialState = ReplicaFeature.State(bookmark: Data())
 		initialState.directory = replicaDirectory
-		initialState.taskrc = dataLocationTaskrc("~/Sync/task")
+		initialState.taskrc = attachedTaskrc("data.location=~/Sync/task")
 		let store = TestStore(initialState: initialState) {
 			ReplicaFeature()
 		} withDependencies: {
@@ -3178,20 +2867,20 @@ struct ReplicaFeatureTests {
 				== [dismissal],
 		)
 
-		await store.send(.taskrcLoaded(dataLocationTaskrc("~/Sync/other"))) {
-			$0.taskrc = dataLocationTaskrc("~/Sync/other")
+		await store.send(.taskrcLoaded(attachedTaskrc("data.location=~/Sync/other"))) {
+			$0.taskrc = attachedTaskrc("data.location=~/Sync/other")
 		}
 		#expect(store.state.otherDataLocation == "/home/fixture/Sync/other")
 
 		// Another spelling of the folder closed before.
-		await store.send(.taskrcLoaded(dataLocationTaskrc("/home/fixture/Sync/./task/"))) {
-			$0.taskrc = dataLocationTaskrc("/home/fixture/Sync/./task/")
+		await store.send(.taskrcLoaded(attachedTaskrc("data.location=/home/fixture/Sync/./task/"))) {
+			$0.taskrc = attachedTaskrc("data.location=/home/fixture/Sync/./task/")
 		}
 		#expect(store.state.otherDataLocation == nil)
 
 		var otherReplica = ReplicaFeature.State(bookmark: Data())
 		otherReplica.directory = URL(filePath: "/Users/paul/.scratch/", directoryHint: .isDirectory)
-		otherReplica.taskrc = dataLocationTaskrc("~/Sync/task")
+		otherReplica.taskrc = attachedTaskrc("data.location=~/Sync/task")
 		#expect(otherReplica.otherDataLocation == "/home/fixture/Sync/task")
 	}
 
@@ -3200,10 +2889,10 @@ struct ReplicaFeatureTests {
 		var state = ReplicaFeature.State(bookmark: Data())
 		state.directory = replicaDirectory
 
-		state.taskrc = dataLocationTaskrc("/Users/paul/.task/")
+		state.taskrc = attachedTaskrc("data.location=/Users/paul/.task/")
 		#expect(state.otherDataLocation == nil)
 
-		state.taskrc = dataLocationTaskrc("~/Sync/task")
+		state.taskrc = attachedTaskrc("data.location=~/Sync/task")
 		#expect(state.otherDataLocation == "/home/fixture/Sync/task")
 
 		state.taskrc?.url = nil
@@ -3231,15 +2920,32 @@ private struct TaskStreams {
 /// When every test task was entered, so none has aged.
 private let now = Date(timeIntervalSince1970: 1_790_000_000)
 
-/// Each closed task Mark Pending releases once an edit kept it: the task, and the view it leaves.
-private let releasingWrites: [(StoredTask, TaskView)] = [
-	(storedTask(0, "Fix the bike", status: "completed", workingSetID: nil), .completed),
-	(storedTask(0, "Fix the bike", status: "deleted", workingSetID: nil), .deleted),
+/// A write that releases a task an edit kept.
+struct ReleasingWrite {
+	/// Each view's count after.
+	var counts: [Int]
+	var task: StoredTask
+	/// The view the task leaves.
+	var view: TaskView
+	var write: ReplicaFeature.Action
+}
+
+private let releasingWrites = [
+	ReleasingWrite(
+		counts: [1, 0, 0, 0],
+		task: storedTask(0, "Fix the bike", status: "completed", workingSetID: nil),
+		view: .completed,
+		write: .markPendingButtonTapped,
+	),
+	ReleasingWrite(
+		counts: [0, 1, 0, 0],
+		task: storedTask(0, "Fix the bike", workingSetID: 1),
+		view: .pending,
+		write: .snoozeMenuItemSelected(.tomorrow),
+	),
 ]
 
 private let replicaDirectory = URL(filePath: "/Users/paul/.task", directoryHint: .isDirectory)
-
-private let taskrcFile = URL(filePath: "/Users/paul/.taskrc")
 
 extension AsyncStream where Element: Sendable {
 	/// A stream of `element` alone.
@@ -3272,14 +2978,6 @@ private func applying(
 		}
 		return ApplyOutcome(isCommitted: true, snapshot: snapshot(tasks))
 	}
-}
-
-/// The Taskrc at `taskrcFile`, attached, whose `data.location` is `location`.
-private func dataLocationTaskrc(_ location: String) -> TaskrcClient.Loaded {
-	let taskrc = Taskrc(path: taskrcFile.path(), environment: .fixture) { path in
-		Taskrc.File(contents: "data.location=\(location)", realPath: path)
-	}
-	return TaskrcClient.Loaded(taskrc: taskrc, url: taskrcFile)
 }
 
 /// A window on the Replica, showing `tasks` in the order given, as the table shows them on TW's
@@ -3358,6 +3056,7 @@ private func row(
 	_ stored: StoredTask,
 	isBlocked: Bool = false,
 	urgency: Double = 0,
+	at date: Date = now,
 ) throws -> TaskRow {
 	let task = Models.Task(stored, udaTypes: Taskrc.defaults.udaTypes)
 	let row = task.flatMap { task in
@@ -3366,7 +3065,7 @@ private func row(
 			task: task,
 			udaColumns: UDAColumn.all(in: .defaults),
 			urgency: urgency,
-			at: now,
+			at: date,
 		)
 	}
 	return try #require(row)

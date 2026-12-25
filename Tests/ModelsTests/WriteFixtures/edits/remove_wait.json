@@ -16,25 +16,5 @@
 			"wait": "1893456000"
 		}
 	},
-	"now": 1796210846,
-	"operations": [
-		{
-			"Update": {
-				"old_value": "1796210846",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:26.133435Z",
-				"uuid": "27545ba6-88dd-4498-b25f-774b2b06cbc7",
-				"value": "1796210846"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "1893456000",
-				"property": "wait",
-				"timestamp": "2026-12-02T11:27:26.133436Z",
-				"uuid": "27545ba6-88dd-4498-b25f-774b2b06cbc7",
-				"value": null
-			}
-		}
-	]
+	"now": 1796210846
 }

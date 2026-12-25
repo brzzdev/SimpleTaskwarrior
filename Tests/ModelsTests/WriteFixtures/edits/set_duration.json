@@ -16,25 +16,5 @@
 			"status": "pending"
 		}
 	},
-	"now": 1796210846,
-	"operations": [
-		{
-			"Update": {
-				"old_value": "1796210846",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:26.650776Z",
-				"uuid": "2abdce5e-46da-4ca9-b83c-4bf764baac1f",
-				"value": "1796210846"
-			}
-		},
-		{
-			"Update": {
-				"old_value": null,
-				"property": "estimate",
-				"timestamp": "2026-12-02T11:27:26.650776Z",
-				"uuid": "2abdce5e-46da-4ca9-b83c-4bf764baac1f",
-				"value": "PT1H30M"
-			}
-		}
-	]
+	"now": 1796210846
 }

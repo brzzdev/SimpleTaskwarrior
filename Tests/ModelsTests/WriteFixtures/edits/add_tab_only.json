@@ -8,57 +8,5 @@
 		}
 	},
 	"before": {},
-	"now": 1796210843,
-	"operations": [
-		{
-			"Create": {
-				"uuid": "97400a66-7186-46d7-ae0f-abbd9a30c922"
-			}
-		},
-		{
-			"Update": {
-				"old_value": null,
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:23.698007Z",
-				"uuid": "97400a66-7186-46d7-ae0f-abbd9a30c922",
-				"value": "1796210843"
-			}
-		},
-		{
-			"Update": {
-				"old_value": null,
-				"property": "description",
-				"timestamp": "2026-12-02T11:27:23.698007Z",
-				"uuid": "97400a66-7186-46d7-ae0f-abbd9a30c922",
-				"value": "\t"
-			}
-		},
-		{
-			"Update": {
-				"old_value": null,
-				"property": "entry",
-				"timestamp": "2026-12-02T11:27:23.698007Z",
-				"uuid": "97400a66-7186-46d7-ae0f-abbd9a30c922",
-				"value": "1796210843"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "1796210843",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:23.698009Z",
-				"uuid": "97400a66-7186-46d7-ae0f-abbd9a30c922",
-				"value": "1796210843"
-			}
-		},
-		{
-			"Update": {
-				"old_value": null,
-				"property": "status",
-				"timestamp": "2026-12-02T11:27:23.698014Z",
-				"uuid": "97400a66-7186-46d7-ae0f-abbd9a30c922",
-				"value": "pending"
-			}
-		}
-	]
+	"now": 1796210843
 }

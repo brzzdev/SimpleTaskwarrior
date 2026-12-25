@@ -17,34 +17,5 @@
 			"tags": "home"
 		}
 	},
-	"now": 1796210845,
-	"operations": [
-		{
-			"Update": {
-				"old_value": "1796210845",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:25.628973Z",
-				"uuid": "4d58237d-e0b0-4799-8285-957300621813",
-				"value": "1796210845"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "x",
-				"property": "tag_home",
-				"timestamp": "2026-12-02T11:27:25.628973Z",
-				"uuid": "4d58237d-e0b0-4799-8285-957300621813",
-				"value": null
-			}
-		},
-		{
-			"Update": {
-				"old_value": "home",
-				"property": "tags",
-				"timestamp": "2026-12-02T11:27:25.628974Z",
-				"uuid": "4d58237d-e0b0-4799-8285-957300621813",
-				"value": null
-			}
-		}
-	]
+	"now": 1796210845
 }

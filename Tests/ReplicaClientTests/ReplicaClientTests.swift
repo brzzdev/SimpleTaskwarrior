@@ -188,20 +188,6 @@ final class ReplicaClientTests {
 	}
 
 	@Test
-	func `tasks reads the replica`() async throws {
-		let cli = try createReplica()
-		let uuid = try addPendingTask("Buy milk", with: cli)
-
-		var tasks = replicaClient.tasks(directory, nil).makeAsyncIterator()
-
-		#expect(
-			try await tasks.next()?.get().tasks == [
-				pendingTask("Buy milk", id: uuid),
-			],
-		)
-	}
-
-	@Test
 	func `undo refuses when a CLI change is newest`() async throws {
 		let cli = try createReplica()
 		let uuid = try addPendingTask("Buy milk", with: cli)

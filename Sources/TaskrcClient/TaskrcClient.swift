@@ -72,8 +72,7 @@ extension TaskrcClient: DependencyKey {
 						let paired = taskrc()
 						guard let url = paired ?? defaultTaskrc() else {
 							// The window runs on the defaults now, so a broken Taskrc that appears later keeps
-							// the
-							// defaults rather than a deleted one's settings.
+							// the defaults rather than a deleted one's settings.
 							lastGood = .defaults
 							publish(Loaded(taskrc: lastGood, url: nil))
 							watched = []
@@ -106,8 +105,7 @@ extension TaskrcClient: DependencyKey {
 						)
 
 						// A file the watch didn't cover may have changed unseen, so parse again under a watch
-						// that
-						// does.
+						// that does.
 						guard read == watched else {
 							watched = read
 							continue
@@ -221,7 +219,7 @@ private func watch(
 	_ path: String,
 	flags: Int32,
 	changed: @escaping @Sendable () -> Void,
-) -> (any DispatchSourceFileSystemObject)? {
+) -> any DispatchSourceFileSystemObject? {
 	let descriptor = open(path, flags)
 	guard descriptor >= 0 else {
 		return nil

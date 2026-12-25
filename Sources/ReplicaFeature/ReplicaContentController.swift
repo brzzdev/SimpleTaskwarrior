@@ -1,4 +1,3 @@
-// The Replica's content: banners over the task table, or why the window has no Replica.
 import AppKit
 import ComposableArchitecture
 import SwiftNavigation
@@ -119,6 +118,13 @@ final class ReplicaContentController: NSViewController {
 	/// The banners `store` calls for, top to bottom, whose buttons send to `target`.
 	static func banners(for store: StoreOf<ReplicaFeature>, target: AnyObject?) -> [BannerView] {
 		var banners: [BannerView] = []
+		let chooseTaskrcButton = {
+			NSButton(
+				title: String(localized: "Choose Taskrc…"),
+				target: target,
+				action: #selector(Self.chooseTaskrcButtonClicked(_:)),
+			)
+		}
 		if store.isReadFailureBannerPresented, let reason = store.readFailure {
 			banners.append(
 				BannerView(
@@ -136,11 +142,7 @@ final class ReplicaContentController: NSViewController {
 						localized: "Choose your Taskrc to use its UDAs, Urgency coefficients and Context.",
 					),
 					actions: [
-						NSButton(
-							title: String(localized: "Choose Taskrc…"),
-							target: target,
-							action: #selector(Self.chooseTaskrcButtonClicked(_:)),
-						),
+						chooseTaskrcButton(),
 						closeButton(
 							target: target,
 							action: #selector(Self.taskrcHintCloseButtonClicked(_:)),
@@ -150,16 +152,11 @@ final class ReplicaContentController: NSViewController {
 			)
 		}
 		if let problem = store.taskrc?.problem {
-			let chooseTaskrc = NSButton(
-				title: String(localized: "Choose Taskrc…"),
-				target: target,
-				action: #selector(Self.chooseTaskrcButtonClicked(_:)),
-			)
 			banners.append(
 				BannerView(
 					symbolName: "exclamationmark.triangle.fill",
 					message: message(for: problem),
-					actions: store.hasUnreachableFile ? [chooseTaskrc] : [],
+					actions: store.hasUnreachableFile ? [chooseTaskrcButton()] : [],
 				),
 			)
 		}
@@ -388,7 +385,6 @@ private func closeButton(target: AnyObject?, action: Selector) -> NSButton {
 	return button
 }
 
-/// The widest an empty state's message runs, for lines short enough to read.
 private let readableMessageWidth: CGFloat = 360
 
 /// The banner's text for `problem`: where it is, what's wrong, and, when the window keeps running

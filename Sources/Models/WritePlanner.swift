@@ -18,9 +18,8 @@ public struct WritePlanner: Sendable {
 	/// `ids`, each instance of a template in `series` followed by the rest of its Series: its pending
 	/// siblings, waiting ones included, in `imask` order, then the template, as a confirmed `task
 	/// delete` or `task modify` takes them. Found by scanning, so an instance the CLI generates
-	/// before
-	/// the plan commits is missed, but generating it grows the template's `mask`, which the plan
-	/// expects, so the plan is made again.
+	/// before the plan commits is missed, but generating it grows the template's `mask`, which the
+	/// plan expects, so the plan is made again.
 	public static func withSeries(
 		_ ids: [Task.ID],
 		series: Set<Task.ID>,
@@ -304,7 +303,7 @@ public struct WritePlanner: Sendable {
 		// Only the tasks it still blocks on, as `getDependencyTasks` reads them.
 		var blocking: [Task.ID] = []
 		for dependency in dependencies(drafts[closing].properties).sorted() {
-			_ = drafts[closing].read("dep_\(dependency.uuidString.lowercased())")
+			_ = drafts[closing].read(dependencyKey(dependency))
 			guard let index = drafts.index(dependency), isOpen(drafts[index].read("status")) else {
 				continue
 			}
@@ -315,7 +314,7 @@ public struct WritePlanner: Sendable {
 		}
 		// Found by scanning, so a dependent the CLI adds before the plan commits is left unrepaired,
 		// as one added just after `task done` would be.
-		let member = "dep_\(id.uuidString.lowercased())"
+		let member = dependencyKey(id)
 		var blocked: [Task.ID] = []
 		for candidate in drafts.ids.filter({ drafts.properties($0)[member] != nil }).sorted() {
 			guard let index = drafts.index(candidate), isOpen(drafts[index].read("status")) else {
@@ -346,15 +345,10 @@ public struct WritePlanner: Sendable {
 		guard let value = read(name) else {
 			return .text("")
 		}
-		switch type {
-		case .date:
-			return Date(epoch: value).map(DateInput.Reference.date) ?? .text(value)
-
-		case .duration:
-			return TaskDuration(stored: value).map(DateInput.Reference.duration) ?? .text(value)
-
-		case .numeric, .string, .uuid:
-			return .text(value)
+		return switch UDAValue(value, as: type) {
+		case let .date(date): .date(date)
+		case let .duration(duration): .duration(duration)
+		case .numeric, .string, .uuid: .text(value)
 		}
 	}
 
@@ -380,7 +374,7 @@ public struct WritePlanner: Sendable {
 			if id == dependency {
 				throw .selfDependency(id)
 			}
-			guard properties["dep_\(dependency.uuidString.lowercased())"] == nil else {
+			guard properties[dependencyKey(dependency)] == nil else {
 				continue
 			}
 			var visited: Set<Task.ID> = []
@@ -461,8 +455,7 @@ public enum WriteAction: Equatable, Sendable {
 	case complete([Task.ID], chains: ChainRepair)
 	case create(Task.ID, description: String)
 	/// `task delete`, which keeps `start`. An instance of a template in `series` takes the rest of
-	/// its
-	/// Series with it, as `task delete` does under `recurrence.confirmation`.
+	/// its Series with it, as `task delete` does under `recurrence.confirmation`.
 	case delete([Task.ID], chains: ChainRepair, series: Set<Task.ID> = [])
 	/// An edit of an instance of a template in `series` changes the rest of its Series too, where it
 	/// `cascadesToSeries`, as `task modify` does under `recurrence.confirmation`.
@@ -553,6 +546,11 @@ extension String {
 private let dateAttributes: Set = [
 	"due", "end", "entry", "modified", "scheduled", "start", "until", "wait",
 ]
+
+/// The key TW stores a dependency on `id` under.
+private func dependencyKey(_ id: Task.ID) -> String {
+	"dep_\(id.uuidString.lowercased())"
+}
 
 /// Whether a task with `status` is pending, as TW 3 reads a legacy `waiting` too.
 private func isPending(_ status: String?) -> Bool {

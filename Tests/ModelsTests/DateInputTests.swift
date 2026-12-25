@@ -75,7 +75,7 @@ struct DateInputTests {
 
 	@Test(arguments: ["monday", "sunday"])
 	func `weeks run monday to sunday whatever the weekstart`(weekstart: String) throws {
-		let dateInput = DateInput(taskrc: taskrc("weekstart=\(weekstart)"), timeZone: .gmt)
+		let dateInput = DateInput(taskrc: Taskrc(contents: "weekstart=\(weekstart)"), timeZone: .gmt)
 		// A Sunday.
 		let now = try #require(ISO8601DateFormatter().date(from: "2026-09-27T12:00:00Z"))
 
@@ -98,7 +98,7 @@ struct DateInputTests {
 		let duration = TaskDuration(seconds: seconds)
 
 		#expect(duration.description == display)
-		#expect(try DateInput(taskrc: taskrc(""), timeZone: .gmt)
+		#expect(try DateInput(taskrc: Taskrc(contents: ""), timeZone: .gmt)
 			.duration(display, at: .now) == duration)
 	}
 
@@ -121,17 +121,10 @@ struct DateInputTests {
 		text: String,
 	) throws {
 		let timeZone = try #require(TimeZone(identifier: zone))
-		let dateInput = DateInput(taskrc: taskrc("dateformat=m/d/Y"), timeZone: timeZone)
+		let dateInput = DateInput(taskrc: Taskrc(contents: "dateformat=m/d/Y"), timeZone: timeZone)
 		let date = Date(timeIntervalSince1970: epoch)
 
 		#expect(date.isoLocal(in: timeZone) == text)
 		#expect(try dateInput.date(text, at: .now) == date)
-	}
-
-	/// A Taskrc of `contents` over TW's defaults.
-	private func taskrc(_ contents: String) -> Taskrc {
-		Taskrc(path: "/taskrc", environment: .fixture) { path throws(Taskrc.ReadError) in
-			Taskrc.File(contents: contents, realPath: path)
-		}
 	}
 }

@@ -46,52 +46,5 @@
 			"status": "pending"
 		}
 	},
-	"now": 1796210848,
-	"operations": [
-		{
-			"Update": {
-				"old_value": "1796210848",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:28.783514Z",
-				"uuid": "78db3fef-6a21-4901-8dac-ff713c739a3e",
-				"value": "1796210848"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "-",
-				"property": "mask",
-				"timestamp": "2026-12-02T11:27:28.783515Z",
-				"uuid": "78db3fef-6a21-4901-8dac-ff713c739a3e",
-				"value": "+"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "1796210848",
-				"property": "modified",
-				"timestamp": "2026-12-02T11:27:28.783972Z",
-				"uuid": "99331000-dd86-4f67-906b-e7c1d6b2723a",
-				"value": "1796210848"
-			}
-		},
-		{
-			"Update": {
-				"old_value": null,
-				"property": "end",
-				"timestamp": "2026-12-02T11:27:28.783972Z",
-				"uuid": "99331000-dd86-4f67-906b-e7c1d6b2723a",
-				"value": "1796210848"
-			}
-		},
-		{
-			"Update": {
-				"old_value": "pending",
-				"property": "status",
-				"timestamp": "2026-12-02T11:27:28.783977Z",
-				"uuid": "99331000-dd86-4f67-906b-e7c1d6b2723a",
-				"value": "completed"
-			}
-		}
-	]
+	"now": 1796210848
 }

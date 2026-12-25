@@ -1,10 +1,9 @@
 # Write fixtures
 
 `just fixtures` runs each `case_<name>` in a fixture's `cases.sh` against a fresh Replica under that
-fixture's `taskrc`, and records `<name>.json`: the second it ran in, every task's properties before
-and after the write, and the operations `task` 3.6 committed for it. `WritePlannerTests` plans the
-same write and expects the same changes, with `status` last, except where the app departs from the
-CLI on purpose:
+fixture's `taskrc`, and records `<name>.json`: the second it ran in, and every task's properties before
+and after `task` 3.6 wrote. `WritePlannerTests` plans the same write and expects the same tasks
+after it, except where the app departs from the CLI on purpose:
 
 - **UDA defaults.** A date or duration `uda.<name>.default`, such as `tomorrow` or `90min`, resolves
   to a real value when a task is created. The CLI stores the text, which `task export` then drops.
@@ -14,5 +13,4 @@ CLI on purpose:
   significant digits. The CLI stores a whole number typed with a point, such as `1234567.0`, in the
   six-digit form too (`1.23457e+06`).
 
-Operation order within a task, and the CLI's second `modified` update, aren't compared: TW never
-reads either.
+The operations `task` committed aren't recorded: TW never reads their order.

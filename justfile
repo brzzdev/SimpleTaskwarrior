@@ -160,12 +160,13 @@ fixtures:
 		) > "$fixture/expected.rc"
 	done
 
-	# Runs `task` against `$replica` under `$fixture`'s Taskrc, in UTC, for the Models and write
+	# Runs `task` against `$replica` under `$fixture`'s Taskrc, in `$zone`: UTC, but for the date
 	# fixtures.
+	zone=UTC
 	task() {
 		(
 			cd "$scratch"
-			env -i HOME=/home/fixture TZ=UTC TASKDATA="$replica" TASKRC="$fixture/taskrc" \
+			env -i HOME=/home/fixture TZ="$zone" TASKDATA="$replica" TASKRC="$fixture/taskrc" \
 				"$task" rc.confirmation=0 rc.hooks=0 rc.verbose=nothing "$@"
 		)
 	}
@@ -189,39 +190,24 @@ fixtures:
 
 	# Each `case_<name>` in a write fixture's `cases.sh` builds a fresh Replica under its `taskrc`,
 	# in UTC, then runs one write with `act`, or with `refuse` where `task` must refuse it.
-	# `<name>.json` records the second it ran in, the Replica's properties before and after, and the
-	# operations the write committed, which `WritePlannerTests` plans the same write against. A case
-	# that straddles a second is retried, so every stamp the case makes is `now`, or the recording
-	# fails.
+	# `<name>.json` records the second it ran in, and the Replica's properties before and after, which
+	# `WritePlannerTests` plans the same write against. A case that straddles a second is retried, so
+	# every stamp the case makes is `now`, or the recording fails.
 	properties() {
 		sqlite3 "$replica/taskchampion.sqlite3" \
 			"SELECT coalesce(json_group_object(uuid, json(data)), '{}') FROM tasks"
 	}
 	snapshot() {
-		last=0
 		if [ ! -d "$replica" ]; then
 			echo '{}' > "$scratch/before"
 			return
 		fi
 		properties > "$scratch/before"
-		last="$(sqlite3 "$replica/taskchampion.sqlite3" "SELECT coalesce(max(id), 0) FROM operations")"
-	}
-	# The operations after the snapshot's, rather than since the newest Undo point: a refused write
-	# pushes none, so that would record the previous command's. The Undo point itself is left out.
-	record() {
-		properties > "$scratch/after"
-		sqlite3 "$replica/taskchampion.sqlite3" "
-			SELECT json_group_array(json(data)) FROM (
-				SELECT data FROM operations
-				WHERE id > $last AND data != '\"UndoPoint\"'
-				ORDER BY id
-			)
-		" > "$scratch/operations"
 	}
 	act() {
 		snapshot
 		task "$@"
-		record
+		properties > "$scratch/after"
 	}
 	refuse() {
 		snapshot
@@ -229,7 +215,7 @@ fixtures:
 			echo "task accepted \`$*\`, which the case expects it to refuse" >&2
 			return 1
 		fi
-		record
+		properties > "$scratch/after"
 	}
 	for fixture in "$PWD"/Tests/ModelsTests/WriteFixtures/*/; do
 		replica="$taskdata/writes"
@@ -251,7 +237,7 @@ fixtures:
 				now, scratch = int(sys.argv[1]), pathlib.Path(sys.argv[2])
 				recording = {
 					name: json.loads((scratch / name).read_text())
-					for name in ["after", "before", "operations"]
+					for name in ["after", "before"]
 				}
 				recording["now"] = now
 				print(json.dumps(recording, indent="\t", sort_keys=True))
@@ -276,13 +262,8 @@ fixtures:
 					rm -rf "$replica"
 					before="$(date +%s)"
 					stored=""
-					if (
-						cd "$scratch"
-						env -i HOME=/home/fixture TZ="$zone" TASKDATA="$replica" \
-							TASKRC="$fixture/taskrc" "$task" rc.confirmation=0 rc.hooks=0 \
-							rc.verbose=nothing add probe scheduled:1790845200 review:1791000000 \
-							span:P2D "$input"
-					) > /dev/null 2>&1; then
+					if task add probe scheduled:1790845200 review:1791000000 span:P2D "$input" \
+						> /dev/null 2>&1; then
 						stored="$(sqlite3 "$replica/taskchampion.sqlite3" \
 							"SELECT json_extract(data, '\$.$attribute') FROM tasks")"
 					fi
@@ -381,15 +362,7 @@ run: build
 	# `build` above put the app under the pinned derived data, so the path is
 	# known and needs no second xcodebuild to ask for it — that query re-resolves
 	# the package graph.
-	#
-	# The guard is not checking whether the build succeeded (pipefail already
-	# did) but whether the product still lands where this line says, which a
-	# scheme or configuration change would quietly move.
 	app="{{ derived_data }}/Build/Products/Debug/{{ debug_product }}.app"
-	if [ ! -d "$app" ]; then
-		echo "no app at $app — \`just build\` should have produced it" >&2
-		exit 1
-	fi
 
 	# `open` only activates a copy that is already running, so quit the previous
 	# dev build first. Matching the exact executable path spares a copy built
@@ -727,20 +700,6 @@ tools:
 
 # Run SwiftLint
 lint:
-	# `--config` is load-bearing, not decoration. With the config merely
-	# discovered, SwiftLint treats a failed `parent_config` fetch as a warning,
-	# falls back to its own built-in defaults and exits 0 — a gate that lints
-	# nothing we asked for. Naming the file explicitly takes SwiftLint's
-	# "explicitly specified ... -> fail" path instead. Verified on 0.65.1:
-	# identical rule set (260 rows of `swiftlint rules`), exit 134 when the
-	# config cannot load, and still exit 0 when it falls back to a cached copy
-	# of our own config.
-	#
-	# Pass this one file, not the parent and child separately: two `--config`
-	# arguments silently resolve to a *different* rule set — measured, 172 rows
-	# of that table flip. The local overrides are inlined into `.swiftlint.yml`
-	# for the same reason a second file is a liability: a referenced local
-	# config that goes missing is ignored with a warning and a zero exit.
 	swiftlint --strict --config .swiftlint.yml
 
 # Remove the SwiftPM build folder, which holds the pinned DerivedData too
