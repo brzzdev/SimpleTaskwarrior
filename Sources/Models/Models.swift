@@ -168,8 +168,7 @@ extension Task {
 	}
 
 	/// TW's `is_waiting`: pending, with a `wait` still ahead of `now`. A legacy stored `waiting`
-	/// counts
-	/// too, which TW leaves out until a write makes it `pending`.
+	/// counts too, which TW leaves out until a write makes it `pending`.
 	public func isWaiting(at now: Date) -> Bool {
 		status == .pending && wait.map { $0 > now } == true
 	}
