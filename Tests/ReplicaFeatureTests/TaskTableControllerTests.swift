@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct TaskTableControllerTests {
 	@Test
-	func `a change to other tasks leaves a row, selection and cursor in place`() async throws {
+	func `a change to other tasks leaves a row, selection, and cursor in place`() async throws {
 		let autosaveName = "test:\(UUID())"
 		defer {
 			removeAutosave(autosaveName)
@@ -73,7 +73,7 @@ struct TaskTableControllerTests {
 	}
 
 	@Test
-	func `a selected task in view stays in view as it moves`() async throws {
+	func `a selected task is in view after it moves or the new-task row closes`() async throws {
 		let autosaveName = "test:\(UUID())"
 		defer {
 			removeAutosave(autosaveName)
@@ -88,13 +88,22 @@ struct TaskTableControllerTests {
 		defer {
 			withExtendedLifetime(window) {}
 		}
-		// Far more than fit, with equal-length descriptions so they sort by number.
+		// Far more than fit.
 		var tasks = (101 ... 200).map { storedTask($0, "Task \($0)", workingSetID: $0) }
 		try await loadTasks(tasks, into: store, table: table)
 		table.selectRowIndexes([2], byExtendingSelection: false)
 		await mainQueueCaughtUp()
 
 		table.sortDescriptors = [TaskSort(.description, order: .reverse).descriptor]
+		await mainQueueCaughtUp()
+
+		#expect(table.selectedRowIndexes == [97])
+		#expect(table.rows(in: table.visibleRect).contains(97))
+
+		store.send(.newTaskButtonTapped)
+		await mainQueueCaughtUp()
+		try #require(!table.rows(in: table.visibleRect).contains(98))
+		store.send(.newTaskEditingCancelled)
 		await mainQueueCaughtUp()
 
 		#expect(table.selectedRowIndexes == [97])

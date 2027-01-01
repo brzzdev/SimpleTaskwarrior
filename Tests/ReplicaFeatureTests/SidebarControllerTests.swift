@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct SidebarControllerTests {
 	@Test
-	func `an expanded project stays expanded as tasks change, leave and come back`() async throws {
+	func `an expanded project stays expanded as tasks change, leave, and come back`() async throws {
 		let (store, outline, window) = try await sidebar(listing: [
 			sidebarTask(0, project: "Home.Garden", tags: ["old"]),
 			sidebarTask(1, project: "Work"),

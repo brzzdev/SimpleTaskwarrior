@@ -432,8 +432,9 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 		}
 	}
 
-	/// Inserts, removes, and moves only the rows that differ in `newRows`, and keeps a selected task
-	/// in view as it moves, except while the new-task row is being typed in.
+	/// Inserts, removes, and moves only the rows that differ in `newRows`. Keeps a selected task in
+	/// view as it moves, and scrolls back to one as the new-task row closes, but never scrolls while
+	/// that row is open.
 	private func updateTableRows(to newRows: [TableRow]) {
 		guard newRows != tableRows else {
 			return
@@ -445,8 +446,9 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 		visibleRect.origin.y += headerHeight
 		visibleRect.size.height -= headerHeight
 		let rowsInView = table.rows(in: visibleRect)
-		let selectedInView = table.selectedRowIndexes
-			.first { rowsInView.contains($0) }
+		let closesNewTaskRow = tableRows.first == .newTask && newRows.first != .newTask
+		let followed = table.selectedRowIndexes
+			.first { closesNewTaskRow || rowsInView.contains($0) }
 			.map { tableRows[$0] }
 		NSAnimationContext.runAnimationGroup { context in
 			context.duration = 0
@@ -461,8 +463,8 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 		}
 		if
 			newRows.first != .newTask,
-			let selectedInView,
-			let row = newRows.firstIndex(of: selectedInView)
+			let followed,
+			let row = newRows.firstIndex(of: followed)
 		{
 			table.scrollRowToVisible(row)
 		}
