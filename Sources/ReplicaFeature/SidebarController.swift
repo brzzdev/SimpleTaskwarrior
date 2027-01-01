@@ -422,6 +422,7 @@ private final class HeaderCell: NSTableCellView {
 /// A symbol and a title, which AppKit sizes and places for the sidebar icon size, and a count.
 private final class ItemCell: NSTableCellView {
 	private let countLabel = NSTextField(labelWithString: "")
+	private var isHiddenTag = false
 
 	init() {
 		super.init(frame: .zero)
@@ -463,6 +464,24 @@ private final class ItemCell: NSTableCellView {
 		textField.frame = title.divided(atDistance: max(0, width), from: edge).slice
 	}
 
+	/// Styles a hidden tag's title on every draw, since `super` drops the title's attributes.
+	override func viewWillDraw() {
+		super.viewWillDraw()
+		guard isHiddenTag, let textField else {
+			return
+		}
+		// Over the label's own attributes, which carry its font and truncation.
+		let title = NSMutableAttributedString(attributedString: textField.attributedStringValue)
+		title.addAttributes(
+			[
+				.foregroundColor: NSColor.secondaryLabelColor,
+				.strikethroughStyle: NSUnderlineStyle.single.rawValue,
+			],
+			range: NSRange(location: 0, length: title.length),
+		)
+		textField.attributedStringValue = title
+	}
+
 	/// A hidden tag reads struck through and dimmed, with a slashed symbol.
 	func configure(_ item: SidebarItem, count: Int, isHidden: Bool) {
 		countLabel.stringValue = String(count)
@@ -477,23 +496,8 @@ private final class ItemCell: NSTableCellView {
 			// VoiceOver's only cue, since the strikethrough is visual alone.
 			accessibilityDescription: isHidden ? String(localized: "Hidden") : nil,
 		)
-		guard let textField else {
-			return
-		}
-		textField.stringValue = item.title
-		guard isHidden else {
-			return
-		}
-		// Over the label's own attributes, which carry its font and truncation.
-		let title = NSMutableAttributedString(attributedString: textField.attributedStringValue)
-		title.addAttributes(
-			[
-				.foregroundColor: NSColor.secondaryLabelColor,
-				.strikethroughStyle: NSUnderlineStyle.single.rawValue,
-			],
-			range: NSRange(location: 0, length: title.length),
-		)
-		textField.attributedStringValue = title
+		isHiddenTag = isHidden
+		textField?.stringValue = item.title
 	}
 }
 
