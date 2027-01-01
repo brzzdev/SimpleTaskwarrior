@@ -16,16 +16,11 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 	private let initialSortOrder: [TaskSort]
 	/// Set while the table follows the store, so the changes it makes aren't sent back.
 	private var isFollowingStore = false
-	private var isNewTaskRowPresented = false
 	private let rowMenu = NSMenu()
 	private var rows: IdentifiedArrayOf<TaskRow> = []
 	private let store: StoreOf<ReplicaFeature>
 	private let table = NSTableView()
-
-	/// How many rows the new-task row puts above the tasks.
-	private var rowOffset: Int {
-		isNewTaskRowPresented ? 1 : 0
-	}
+	private var tableRows: [TableRow] = []
 
 	init(autosaveName: String, store: StoreOf<ReplicaFeature>) {
 		self.autosaveName = autosaveName
@@ -82,6 +77,13 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 		}
 		observe { [weak self] in
 			self?.updateRows()
+		}
+		// Apart from `updateRows`, which a change to the selection alone runs too.
+		observe { [weak self] in
+			guard let self else {
+				return
+			}
+			fitColumns(to: store.rows)
 		}
 		observe { [weak self] in
 			self?.updateVisibility()
@@ -142,7 +144,7 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 	}
 
 	func numberOfRows(in _: NSTableView) -> Int {
-		rows.count + rowOffset
+		tableRows.count
 	}
 
 	/// Leaves out the new-task row, and leaves the selection as it was where that's all a click
@@ -192,15 +194,19 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 			cell.textField?.stringValue = ""
 			return cell
 		}
+		let storedRow = { [store] in
+			store.rows[id: row.id]
+		}
 		switch column {
 		case .age, .due, .id, .project, .scheduled, .tags, .uda, .until, .urgency, .wait:
 			let cell = table.reusedCell(TextCell.init)
-			cell.configure(column, of: row)
+			cell.column = column
+			cell.show(row, following: storedRow)
 			return cell
 
 		case .description:
 			let cell = table.reusedCell(DescriptionCell.init)
-			cell.configure(row)
+			cell.show(row, following: storedRow)
 			return cell
 		}
 	}
@@ -243,10 +249,10 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 		table.editColumn(column, row: 0, with: nil, select: true)
 	}
 
-	/// Fits ID and Urgency to the widest value the rows show, never narrower than the header their
+	/// Fits ID and Urgency to the widest value `rows` show, never narrower than the header their
 	/// minimum width holds, and lets Description take up the difference, so the columns still fill
 	/// the table.
-	private func fitColumnsToRows() {
+	private func fitColumns(to rows: IdentifiedArrayOf<TaskRow>) {
 		let cell = TextCell()
 		var changed = false
 		for column in [TaskColumn.id, .urgency] {
@@ -256,7 +262,7 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 			else {
 				continue
 			}
-			cell.configure(column, text: "")
+			cell.column = column
 			let attributes: [NSAttributedString.Key: Any] = [.font: cell.textField?.font as Any]
 			// Ranked by the text alone, far cheaper than laying out a cell for every value.
 			let widest = Set(rows.map { text(column, of: $0) })
@@ -265,7 +271,7 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 				.0
 			var width: CGFloat = 0
 			if let widest {
-				cell.configure(column, text: widest)
+				cell.textField?.stringValue = widest
 				// A cell sits the table's spacing narrower than its column.
 				width = cell.fittingSize.width + table.intercellSpacing.width
 			}
@@ -281,8 +287,10 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 
 	/// The task a table row shows, or nil for the new-task row.
 	private func row(at index: Int) -> TaskRow? {
-		let index = index - rowOffset
-		return rows.indices.contains(index) ? rows.elements[index] : nil
+		guard tableRows.indices.contains(index), case let .task(id) = tableRows[index] else {
+			return nil
+		}
+		return rows[id: id]
 	}
 
 	/// Tells the reducer the sort the table shows.
@@ -371,7 +379,7 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 		}
 		updateVisibility()
 		// The saved widths of the columns fitted to the rows are stale.
-		fitColumnsToRows()
+		fitColumns(to: rows)
 		// The table fits its columns to its width only when that width changes. Without this, the
 		// defaults, or a layout saved in a wider window, would start wider than the table. A layout
 		// that already fits comes through unchanged.
@@ -397,35 +405,20 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 		}
 	}
 
-	/// Shows the store's rows and selection, reloading only when the rows changed. Scrolls to a task
-	/// the store selects, such as one New Task created, and to the new-task row as it opens.
+	/// Shows the store's rows and selection. Scrolls to a task the store selects, such as one New
+	/// Task created, and to the new-task row as it opens.
 	private func updateRows() {
-		let rows = store.rows
-		let isNewTaskRowPresented = store.isNewTaskRowPresented
+		rows = store.rows
+		let newTaskRows: [TableRow] = store.isNewTaskRowPresented ? [.newTask] : []
+		let opensNewTaskRow = !newTaskRows.isEmpty && tableRows.first != .newTask
 		isFollowingStore = true
 		defer {
 			isFollowingStore = false
 		}
-		let opensNewTaskRow = isNewTaskRowPresented && !self.isNewTaskRowPresented
-		let keepsNewTaskRow = isNewTaskRowPresented && self.isNewTaskRowPresented
-		if rows != self.rows || isNewTaskRowPresented != self.isNewTaskRowPresented {
-			self.rows = rows
-			self.isNewTaskRowPresented = isNewTaskRowPresented
-			if keepsNewTaskRow {
-				// Reloading the new-task row would end its editing and submit the draft early.
-				table.noteNumberOfRowsChanged()
-				table.reloadData(
-					forRowIndexes: IndexSet(integersIn: rowOffset ..< table.numberOfRows),
-					columnIndexes: IndexSet(integersIn: 0 ..< table.numberOfColumns),
-				)
-			} else {
-				table.reloadData()
-			}
-			fitColumnsToRows()
-		}
+		updateTableRows(to: newTaskRows + rows.ids.map(TableRow.task))
 		let selection = IndexSet(
 			store.selection
-				.compactMap { rows.index(id: $0).map { $0 + rowOffset } },
+				.compactMap { rows.index(id: $0).map { $0 + newTaskRows.count } },
 		)
 		if table.selectedRowIndexes != selection {
 			let added = selection.subtracting(table.selectedRowIndexes)
@@ -439,6 +432,25 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 		}
 	}
 
+	/// Inserts, removes, and moves only the rows that differ in `newRows`.
+	private func updateTableRows(to newRows: [TableRow]) {
+		guard newRows != tableRows else {
+			return
+		}
+		let change = ListChange(from: tableRows, to: newRows)
+		NSAnimationContext.runAnimationGroup { context in
+			context.duration = 0
+			table.beginUpdates()
+			tableRows = newRows
+			table.removeRows(at: change.removed)
+			for (from, to) in change.moved {
+				table.moveRow(at: from, to: to)
+			}
+			table.insertRows(at: change.inserted)
+			table.endUpdates()
+		}
+	}
+
 	/// Shows the table once its layout is restored, so the default never draws first, and while the
 	/// window has a Replica, since why it hasn't takes its place.
 	private func updateVisibility() {
@@ -446,6 +458,12 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 		let isUnavailable = store.unavailable != nil
 		view.isHidden = isUnavailable || table.autosaveName == nil
 	}
+}
+
+/// What a row of the table stands for.
+private enum TableRow: Hashable {
+	case newTask
+	case task(Models.Task.ID)
 }
 
 private let descriptionIdentifier = TaskColumn.description.identifier
@@ -504,7 +522,8 @@ private func sampleCell(_ column: TaskColumn) -> NSView? {
 	switch column {
 	case .age, .due, .scheduled, .until, .wait:
 		let cell = TextCell()
-		cell.configure(column, of: sampleRow)
+		cell.column = column
+		cell.configure(sampleRow)
 		return cell
 
 	case .description:
@@ -603,7 +622,40 @@ private func udaText(_ value: UDAValue?) -> String {
 	}
 }
 
-private final class TextCell: NSTableCellView {
+/// A cell showing a task. Its `layout` reads the task's row from the store, so AppKit lays it out
+/// again when the store's rows change.
+private class TaskCell: NSTableCellView {
+	private var storedRow: () -> TaskRow? = { nil }
+
+	override func layout() {
+		if let row = storedRow() {
+			configure(row)
+		}
+		super.layout()
+	}
+
+	func configure(_: TaskRow) {}
+
+	/// Shows `row` at once, since the table measures and reads out cells it never lays out, then
+	/// whatever `storedRow` returns.
+	func show(_ row: TaskRow, following storedRow: @escaping () -> TaskRow?) {
+		configure(row)
+		self.storedRow = storedRow
+		needsLayout = true
+	}
+}
+
+private final class TextCell: TaskCell {
+	var column = TaskColumn.description {
+		didSet {
+			textField?.alignment = column == .urgency ? .right : .natural
+			textField?.font =
+				column == .id || column == .urgency
+					? .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+					: .systemFont(ofSize: NSFont.systemFontSize)
+		}
+	}
+
 	init() {
 		super.init(frame: .zero)
 		let label = truncatingLabel()
@@ -622,22 +674,13 @@ private final class TextCell: NSTableCellView {
 		fatalError("init(coder:) has not been implemented")
 	}
 
-	func configure(_ column: TaskColumn, of row: TaskRow) {
-		configure(column, text: text(column, of: row))
-	}
-
-	func configure(_ column: TaskColumn, text: String) {
-		textField?.alignment = column == .urgency ? .right : .natural
-		textField?.font =
-			column == .id || column == .urgency
-				? .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-				: .systemFont(ofSize: NSFont.systemFontSize)
-		textField?.stringValue = text
+	override func configure(_ row: TaskRow) {
+		textField?.stringValue = text(column, of: row)
 	}
 }
 
 /// The description, with a dot before an active task and markers after it.
-private final class DescriptionCell: NSTableCellView {
+private final class DescriptionCell: TaskCell {
 	private let activeDot = NSBox()
 	private let annotationCount = captionLabel("", color: .secondaryLabelColor)
 	private let annotations: NSStackView
@@ -687,7 +730,7 @@ private final class DescriptionCell: NSTableCellView {
 		fatalError("init(coder:) has not been implemented")
 	}
 
-	func configure(_ row: TaskRow) {
+	override func configure(_ row: TaskRow) {
 		let count = row.task.annotations.count
 		activeDot.isHidden = row.task.start == nil
 		annotationCount.stringValue = "\(count)"

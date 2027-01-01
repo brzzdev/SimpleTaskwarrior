@@ -2,11 +2,55 @@ import AppKit
 import ComposableArchitecture
 import Foundation
 import Models
+import ReplicaClient
 @testable import ReplicaFeature
 import Testing
 
 @MainActor
 struct SidebarControllerTests {
+	@Test
+	func `an expanded project stays expanded as tasks change, leave and come back`() async throws {
+		let (store, outline, window) = try await sidebar(listing: [
+			sidebarTask(0, project: "Home.Garden", tags: ["old"]),
+			sidebarTask(1, project: "Work"),
+		])
+		#expect(titles(in: outline) == [
+			"Pending 2", "Waiting 0", "Completed 0", "Deleted 0",
+			"Projects", "Home 1", "Work 1",
+			"Tags", "old 1",
+		])
+		let home = try #require(outline.item(atRow: 5))
+		outline.expandItem(home)
+		window.layoutIfNeeded()
+		let homeRow = try #require(outline.rowView(atRow: 5, makeIfNecessary: false))
+
+		store.send(.tasksLoaded(TaskSnapshot(readIndex: store.readIndex + 1, tasks: [
+			sidebarTask(0, project: "Home.Garden", tags: ["new"]),
+			sidebarTask(1, project: "Work"),
+			sidebarTask(2, project: "Errands"),
+		])))
+		await mainQueueCaughtUp()
+		window.layoutIfNeeded()
+
+		let expanded = [
+			"Pending 3", "Waiting 0", "Completed 0", "Deleted 0",
+			"Projects", "Errands 1", "Home 1", "Garden 1", "Work 1",
+			"Tags", "new 1",
+		]
+		#expect(titles(in: outline) == expanded)
+		#expect(outline.rowView(atRow: 6, makeIfNecessary: false) === homeRow)
+
+		store.send(.binding(.set(\.sidebarSelection, [.view(.completed)])))
+		await mainQueueCaughtUp()
+		try #require(outline.numberOfRows == 4)
+		store.send(.binding(.set(\.sidebarSelection, [.view(.pending)])))
+		await mainQueueCaughtUp()
+		window.layoutIfNeeded()
+
+		#expect(titles(in: outline) == expanded)
+		#expect(outline.selectedRowIndexes == [0])
+	}
+
 	@Test
 	func `only a hidden tag is drawn struck through and dimmed`() async throws {
 		var hiddenTask = Models.Task(id: UUID(0), status: .pending, workingSetID: 1)
@@ -18,14 +62,10 @@ struct SidebarControllerTests {
 		state.allRows = try [hiddenTask, shownTask].map { task in
 			try #require(TaskRow(isBlocked: false, task: task, udaColumns: [], urgency: 0, at: now))
 		}
-		let store = Store(initialState: state) { ReplicaFeature() }
-		let controller = SidebarController(store: store)
-		let window = NSWindow(contentViewController: controller)
-		window.setContentSize(NSSize(width: 300, height: 400))
-		let scrollView = try #require(
-			controller.view.subviews.first { $0 is NSScrollView } as? NSScrollView,
-		)
-		let outline = try #require(scrollView.documentView as? NSOutlineView)
+		let (store, outline, window) = try sidebar(state)
+		defer {
+			withExtendedLifetime(window) {}
+		}
 		#expect(try struckThroughTitles(in: outline).isEmpty)
 
 		let hiddenTitle = DrawnTitle(color: .secondaryLabelColor, text: "hidden")
@@ -49,6 +89,62 @@ private struct DrawnTitle: Equatable {
 }
 
 private let now = Date(timeIntervalSince1970: 1_790_000_000)
+
+/// An outline laid out in a window of its own, which keeps the outline's data source alive.
+@MainActor
+private func sidebar(
+	_ state: ReplicaFeature.State,
+) throws -> (store: StoreOf<ReplicaFeature>, outline: NSOutlineView, window: NSWindow) {
+	let store = Store(initialState: state) {
+		ReplicaFeature()
+	} withDependencies: {
+		$0.date.now = now
+		$0.timeZone = .gmt
+	}
+	let controller = SidebarController(store: store)
+	let window = NSWindow(contentViewController: controller)
+	window.setContentSize(NSSize(width: 300, height: 400))
+	let scrollView = try #require(
+		controller.view.subviews.first { $0 is NSScrollView } as? NSScrollView,
+	)
+	let outline = try #require(scrollView.documentView as? NSOutlineView)
+	window.layoutIfNeeded()
+	return (store, outline, window)
+}
+
+@MainActor
+private func sidebar(
+	listing tasks: [StoredTask],
+) async throws -> (store: StoreOf<ReplicaFeature>, outline: NSOutlineView, window: NSWindow) {
+	let (store, outline, window) = try sidebar(ReplicaFeature.State(bookmark: Data()))
+	store.send(.tasksLoaded(TaskSnapshot(readIndex: 1, tasks: tasks)))
+	await mainQueueCaughtUp()
+	window.layoutIfNeeded()
+	return (store, outline, window)
+}
+
+private func sidebarTask(_ seed: Int, project: String, tags: [String] = []) -> StoredTask {
+	var properties = ["description": "Task \(seed)", "project": project, "status": "pending"]
+	for tag in tags {
+		properties["tag_\(tag)"] = ""
+	}
+	return StoredTask(
+		properties: properties,
+		uuid: UUID(seed).uuidString.lowercased(),
+		workingSetID: seed + 1,
+	)
+}
+
+/// Each row in view as it reads: its title, and its count where it has one.
+@MainActor
+private func titles(in outline: NSOutlineView) -> [String] {
+	(0 ..< outline.numberOfRows).map { row in
+		let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false)
+		return (cell?.subviews ?? [])
+			.compactMap { ($0 as? NSTextField)?.stringValue }
+			.joined(separator: " ")
+	}
+}
 
 /// The struck-through titles in view once `outline` has drawn, since AppKit restyles titles as it
 /// draws them.
