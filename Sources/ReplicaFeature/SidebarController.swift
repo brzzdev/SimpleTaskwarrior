@@ -10,14 +10,14 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 {
 	private let contextFooter = NSStackView()
 	private let contextLabel = truncatingLabel()
-	/// Kept here, since a reload makes new nodes and forgets which were expanded.
+	/// Kept for a project that leaves the sidebar and comes back, such as between Pending and
+	/// Completed, since the outline forgets an item it removes.
 	private var expandedProjects: Set<String> = []
 	/// Set while the outline follows the store, so the changes it makes aren't sent back.
 	private var isFollowingStore = false
-	private var nodes: [SidebarNode] = []
 	private let outline = NSOutlineView()
-	private var sidebar: Sidebar?
 	private let store: StoreOf<ReplicaFeature>
+	private var tree = SidebarTree()
 
 	init(store: StoreOf<ReplicaFeature>) {
 		self.store = store
@@ -149,7 +149,7 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 		guard let tag = tag(atRow: row) else {
 			return
 		}
-		let isHidden = (outline.item(atRow: row) as? SidebarNode)?.isHidden == true
+		let isHidden = tree.isHidden(.item(.tag(tag)))
 		let item = NSMenuItem(
 			title: isHidden
 				? String(localized: "Show Tasks Tagged “\(tag)”")
@@ -163,7 +163,7 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 	}
 
 	func outlineView(_: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
-		children(of: item)[index]
+		tree.children(of: item as? SidebarNode)[index]
 	}
 
 	func outlineView(_: NSOutlineView, isGroupItem item: Any) -> Bool {
@@ -171,11 +171,11 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 	}
 
 	func outlineView(_: NSOutlineView, isItemExpandable item: Any) -> Bool {
-		!children(of: item).isEmpty
+		!tree.children(of: item as? SidebarNode).isEmpty
 	}
 
 	func outlineView(_: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
-		children(of: item).count
+		tree.children(of: item as? SidebarNode).count
 	}
 
 	/// Leaves out the section headers and hidden tags, and leaves the selection as it was where
@@ -185,14 +185,14 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 		selectionIndexesForProposedSelection proposed: IndexSet,
 	) -> IndexSet {
 		let selectable = proposed.filteredIndexSet { row in
-			(outline.item(atRow: row) as? SidebarNode)?.isSelectable == true
+			(outline.item(atRow: row) as? SidebarNode).map(tree.isSelectable) == true
 		}
 		return selectable.isEmpty && !proposed.isEmpty ? outline.selectedRowIndexes : selectable
 	}
 
 	/// Dims a hidden tag's symbol.
 	func outlineView(_: NSOutlineView, tintConfigurationForItem item: Any) -> NSTintConfiguration? {
-		(item as? SidebarNode)?.isHidden == true ? .monochrome : nil
+		(item as? SidebarNode).map(tree.isHidden) == true ? .monochrome : nil
 	}
 
 	func outlineView(
@@ -200,7 +200,7 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 		typeSelectStringFor _: NSTableColumn?,
 		item: Any,
 	) -> String? {
-		guard let node = item as? SidebarNode, node.isSelectable else {
+		guard let node = item as? SidebarNode, tree.isSelectable(node) else {
 			return nil
 		}
 		return node.title
@@ -216,7 +216,9 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 			return cell
 		}
 		let cell = outline.reusedCell(ItemCell.init)
-		cell.configure(item, count: node.count, isHidden: node.isHidden)
+		if let count = tree.counts[item] {
+			cell.configure(count)
+		}
 		return cell
 	}
 
@@ -252,16 +254,17 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 		store.send(.hiddenTagToggled(tag))
 	}
 
-	private func children(of item: Any?) -> [SidebarNode] {
-		guard let node = item as? SidebarNode else {
-			return nodes
-		}
-		return node.children
-	}
-
-	/// The node a expand or collapse notification is about.
+	/// The node an expand or collapse notification is about.
 	private func expandedNode(in notification: Notification) -> SidebarNode? {
 		notification.userInfo?[outlineItemKey] as? SidebarNode
+	}
+
+	private func startsExpanded(_ node: SidebarNode) -> Bool {
+		switch node {
+		case let .item(.project(name)): expandedProjects.contains(name)
+		case .item: false
+		case .projects, .tags: true
+		}
 	}
 
 	/// The tag `row` lists, or nil for any other row, or none.
@@ -272,105 +275,143 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 		return tag
 	}
 
-	/// Shows the store's sidebar and its selection, reloading only when the sidebar changed, and
-	/// keeping expanded the projects that were, and those above a selected one.
+	/// Applies what changed below `parent` since `oldTree`. The outline ignores a change below a
+	/// collapsed item, and reads that item's children when it's next expanded.
+	private func updateChildren(of parent: SidebarNode?, from oldTree: SidebarTree) {
+		let children = tree.children(of: parent)
+		let change = ListChange(from: oldTree.children(of: parent), to: children)
+		outline.removeItems(at: change.removed, inParent: parent)
+		for (from, to) in change.moved {
+			outline.moveItem(at: from, inParent: parent, to: to, inParent: parent)
+		}
+		outline.insertItems(at: change.inserted, inParent: parent)
+		for (index, child) in children.enumerated() where !change.inserted.contains(index) {
+			updateChildren(of: child, from: oldTree)
+		}
+	}
+
+	/// Shows the store's sidebar and its selection, changing only the items that differ. A section
+	/// starts expanded.
 	private func updateOutline() {
-		let sidebar = store.sidebar
-		let selection = store.sidebarSelection
+		let oldTree = tree
+		let newTree = SidebarTree(store.sidebar)
 		isFollowingStore = true
 		defer {
 			isFollowingStore = false
 		}
-		if sidebar != self.sidebar {
-			self.sidebar = sidebar
-			nodes = SidebarNode.sections(of: sidebar)
-			outline.reloadData()
+		NSAnimationContext.runAnimationGroup { context in
+			context.duration = 0
+			outline.beginUpdates()
+			tree = newTree
+			updateChildren(of: nil, from: oldTree)
+			outline.endUpdates()
 		}
-		for case let .project(name) in selection {
-			expandedProjects.formUnion(name.ancestry.dropLast())
-		}
-		var rows = IndexSet()
-		// Top down, so a node's parent is expanded, and the node has a row, by the time it's reached.
-		func follow(_ nodes: [SidebarNode]) {
-			for node in nodes {
-				if let item = node.item, selection.contains(item) {
-					let row = outline.row(forItem: node)
-					if row >= 0 {
-						rows.insert(row)
-					}
-				}
-				if case let .project(name)? = node.item, !expandedProjects.contains(name) {
-					continue
-				}
+		// Top down, so a node's parent is expanded by the time it's reached.
+		for node in tree.nodes {
+			let isExpandable = !tree.children(of: node).isEmpty
+			let wasExpandable = !oldTree.children(of: node).isEmpty
+			if
+				let item = node.item,
+				let oldCount = oldTree.counts[item],
+				oldCount != tree.counts[item] || isExpandable != wasExpandable
+			{
+				outline.reloadItem(node)
+			}
+			if isExpandable, !wasExpandable, startsExpanded(node) {
 				outline.expandItem(node)
-				follow(node.children)
 			}
 		}
-		follow(nodes)
+		let rows = IndexSet(
+			store.sidebarSelection
+				.map { outline.row(forItem: SidebarNode.item($0)) }
+				.filter { $0 >= 0 },
+		)
 		if outline.selectedRowIndexes != rows {
 			outline.selectRowIndexes(rows, byExtendingSelection: false)
 		}
 	}
 }
 
-/// A row of the outline: a section header where `item` is nil. A class, since the outline tells
-/// its rows apart by identity.
-private final class SidebarNode {
-	let children: [SidebarNode]
-	/// 0 for a section header, which shows none.
-	let count: Int
-	/// A hidden tag, which can't be selected.
-	let isHidden: Bool
-	let item: SidebarItem?
-	let title: String
+/// A row of the outline, which tells its items apart by equality: one of the sidebar's items, or a
+/// section header.
+private enum SidebarNode: Hashable {
+	case item(SidebarItem)
+	case projects
+	case tags
 
-	var isSelectable: Bool {
-		item != nil && !isHidden
+	/// Nil for a section header.
+	var item: SidebarItem? {
+		guard case let .item(item) = self else {
+			return nil
+		}
+		return item
 	}
 
-	init(title: String, children: [SidebarNode]) {
-		self.children = children
-		count = 0
-		isHidden = false
-		item = nil
-		self.title = title
+	var title: String {
+		switch self {
+		case let .item(item): item.title
+		case .projects: String(localized: "Projects")
+		case .tags: String(localized: "Tags")
+		}
 	}
+}
 
-	init(_ item: SidebarItem, count: Int, children: [SidebarNode] = [], isHidden: Bool = false) {
-		self.children = children
-		self.count = count
-		self.isHidden = isHidden
-		self.item = item
-		title = item.title
-	}
+/// The sidebar as the outline asks for it, by node.
+private struct SidebarTree {
+	private(set) var counts: [SidebarItem: Sidebar.Count] = [:]
+	/// Every node, each after its parent.
+	private(set) var nodes: [SidebarNode] = []
+
+	/// The root's under nil.
+	private var childrenByParent: [SidebarNode?: [SidebarNode]] = [:]
+
+	init() {}
 
 	/// The fixed views, then a Projects and a Tags section where either has any.
-	static func sections(of sidebar: Sidebar) -> [SidebarNode] {
-		var sections = sidebar.views.map { SidebarNode($0.item, count: $0.count) }
+	init(_ sidebar: Sidebar) {
+		add(sidebar.views, to: nil)
 		if !sidebar.projects.isEmpty {
-			sections.append(
-				SidebarNode(title: String(localized: "Projects"), children: sidebar.projects.map(project)),
-			)
+			add(.projects, to: nil)
+			add(sidebar.projects, to: .projects)
 		}
 		if !sidebar.tags.isEmpty {
-			sections.append(
-				SidebarNode(
-					title: String(localized: "Tags"),
-					children: sidebar.tags.map {
-						SidebarNode($0.item, count: $0.count, isHidden: $0.isHidden)
-					},
-				),
-			)
+			add(.tags, to: nil)
+			add(sidebar.tags, to: .tags)
 		}
-		return sections
 	}
 
-	private static func project(_ project: Sidebar.Project) -> SidebarNode {
-		SidebarNode(
-			.project(project.name),
-			count: project.count,
-			children: project.children.map(Self.project),
-		)
+	func children(of parent: SidebarNode?) -> [SidebarNode] {
+		childrenByParent[parent] ?? []
+	}
+
+	/// Whether `node` is a hidden tag, which can't be selected.
+	func isHidden(_ node: SidebarNode) -> Bool {
+		node.item.flatMap { counts[$0] }?.isHidden == true
+	}
+
+	func isSelectable(_ node: SidebarNode) -> Bool {
+		node.item != nil && !isHidden(node)
+	}
+
+	private mutating func add(_ node: SidebarNode, to parent: SidebarNode?) {
+		childrenByParent[parent, default: []].append(node)
+		nodes.append(node)
+	}
+
+	private mutating func add(_ counts: [Sidebar.Count], to parent: SidebarNode?) {
+		for count in counts {
+			self.counts[count.item] = count
+			add(.item(count.item), to: parent)
+		}
+	}
+
+	private mutating func add(_ projects: [Sidebar.Project], to parent: SidebarNode) {
+		for project in projects {
+			let item = SidebarItem.project(project.name)
+			counts[item] = Sidebar.Count(count: project.count, item: item)
+			add(.item(item), to: parent)
+			add(project.children, to: .item(item))
+		}
 	}
 }
 
@@ -483,8 +524,9 @@ private final class ItemCell: NSTableCellView {
 	}
 
 	/// A hidden tag reads struck through and dimmed, with a slashed symbol.
-	func configure(_ item: SidebarItem, count: Int, isHidden: Bool) {
-		countLabel.stringValue = String(count)
+	func configure(_ count: Sidebar.Count) {
+		let item = count.item
+		countLabel.stringValue = String(count.count)
 		// A fixed view's count reads brighter than a project's or tag's.
 		if case .view = item {
 			countLabel.textColor = .secondaryLabelColor
@@ -492,11 +534,11 @@ private final class ItemCell: NSTableCellView {
 			countLabel.textColor = .tertiaryLabelColor
 		}
 		imageView?.image = NSImage(
-			systemSymbolName: isHidden ? "tag.slash" : item.symbolName,
+			systemSymbolName: count.isHidden ? "tag.slash" : item.symbolName,
 			// VoiceOver's only cue, since the strikethrough is visual alone.
-			accessibilityDescription: isHidden ? String(localized: "Hidden") : nil,
+			accessibilityDescription: count.isHidden ? String(localized: "Hidden") : nil,
 		)
-		isHiddenTag = isHidden
+		isHiddenTag = count.isHidden
 		textField?.stringValue = item.title
 	}
 }

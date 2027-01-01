@@ -9,6 +9,135 @@ import Testing
 @MainActor
 struct TaskTableControllerTests {
 	@Test
+	func `a change to other tasks leaves a row, selection, and cursor in place`() async throws {
+		let autosaveName = "test:\(UUID())"
+		defer {
+			removeAutosave(autosaveName)
+		}
+		var state = ReplicaFeature.State(bookmark: Data())
+		state.isReplicaOpen = true
+		state.sortOrder = [TaskSort(.description)]
+		let (store, table, window) = try await tableLoadingTaskrc(
+			autosaveName: autosaveName,
+			state: state,
+		)
+		let before = [
+			storedTask(1, "B removed", workingSetID: 1),
+			storedTask(2, "C edited", workingSetID: 2),
+			storedTask(3, "D kept", workingSetID: 3),
+			storedTask(4, "E kept", workingSetID: 4),
+			storedTask(5, "F moved", workingSetID: 5),
+		]
+		let after = [
+			storedTask(2, "C edited, and now active", workingSetID: 2, ["start": "1790000000"]),
+			storedTask(3, "D kept", workingSetID: 3),
+			storedTask(4, "E kept", workingSetID: 4),
+			storedTask(5, "A moved", workingSetID: 5),
+			storedTask(6, "G added", workingSetID: 6),
+		]
+		try await loadTasks(before, into: store, table: table)
+		window.layoutIfNeeded()
+		table.selectRowIndexes([3], byExtendingSelection: false)
+		await mainQueueCaughtUp()
+		let keptRow = try #require(table.rowView(atRow: 2, makeIfNecessary: false))
+		let selectedRow = try #require(table.rowView(atRow: 3, makeIfNecessary: false))
+
+		store.send(.tasksLoaded(TaskSnapshot(readIndex: store.readIndex + 1, tasks: after)))
+		await mainQueueCaughtUp()
+		window.layoutIfNeeded()
+
+		#expect(descriptions(in: table) == [
+			"A moved", "C edited, and now active", "D kept", "E kept", "G added",
+		])
+		#expect(table.rowView(atRow: 2, makeIfNecessary: false) === keptRow)
+		#expect(table.rowView(atRow: 3, makeIfNecessary: false) === selectedRow)
+		#expect(table.selectedRowIndexes == [3])
+		#expect(store.selection == [UUID(4)])
+
+		table.sortDescriptors = [TaskSort(.description, order: .reverse).descriptor]
+		await mainQueueCaughtUp()
+		window.layoutIfNeeded()
+
+		#expect(descriptions(in: table) == [
+			"G added", "E kept", "D kept", "C edited, and now active", "A moved",
+		])
+
+		table.sortDescriptors = [TaskSort(.description).descriptor]
+		await mainQueueCaughtUp()
+		store.send(.newTaskButtonTapped)
+		await mainQueueCaughtUp()
+		window.layoutIfNeeded()
+		let editor = try #require(window.firstResponder as? NSTextView)
+		editor.insertText("Draft", replacementRange: editor.selectedRange())
+		store.send(.tasksLoaded(TaskSnapshot(readIndex: store.readIndex + 1, tasks: before)))
+		await mainQueueCaughtUp()
+		window.layoutIfNeeded()
+
+		#expect(descriptions(in: table) == [
+			"Draft", "B removed", "C edited", "D kept", "E kept", "F moved",
+		])
+		#expect(table.rowView(atRow: 3, makeIfNecessary: false) === keptRow)
+		#expect(table.rowView(atRow: 4, makeIfNecessary: false) === selectedRow)
+		#expect(table.selectedRowIndexes == [4])
+		#expect(window.firstResponder === editor)
+	}
+
+	@Test
+	func `a selected task is in view after it moves or the new-task row closes`() async throws {
+		let autosaveName = "test:\(UUID())"
+		defer {
+			removeAutosave(autosaveName)
+		}
+		var state = ReplicaFeature.State(bookmark: Data())
+		state.isReplicaOpen = true
+		state.sortOrder = [TaskSort(.description)]
+		let (store, table, window) = try await tableLoadingTaskrc(
+			autosaveName: autosaveName,
+			state: state,
+		)
+		defer {
+			withExtendedLifetime(window) {}
+		}
+		// Far more than fit.
+		var tasks = (101 ... 200).map { storedTask($0, "Task \($0)", workingSetID: $0) }
+		try await loadTasks(tasks, into: store, table: table)
+		table.selectRowIndexes([2], byExtendingSelection: false)
+		await mainQueueCaughtUp()
+
+		table.sortDescriptors = [TaskSort(.description, order: .reverse).descriptor]
+		await mainQueueCaughtUp()
+
+		#expect(table.selectedRowIndexes == [97])
+		#expect(table.rows(in: table.visibleRect).contains(97))
+
+		store.send(.newTaskButtonTapped)
+		await mainQueueCaughtUp()
+		try #require(!table.rows(in: table.visibleRect).contains(98))
+		store.send(.newTaskEditingCancelled)
+		await mainQueueCaughtUp()
+
+		#expect(table.selectedRowIndexes == [97])
+		#expect(table.rows(in: table.visibleRect).contains(97))
+
+		table.scrollRowToVisible(0)
+		let scrolledAway = table.visibleRect
+		tasks[50] = storedTask(151, "Task 000", workingSetID: 151)
+		try await loadTasks(tasks, into: store, table: table)
+
+		#expect(table.selectedRowIndexes == [96])
+		#expect(table.visibleRect == scrolledAway)
+
+		table.selectRowIndexes([0, 1], byExtendingSelection: false)
+		await mainQueueCaughtUp()
+		tasks.removeLast()
+		tasks[98] = storedTask(199, "Task 001", workingSetID: 199)
+		try await loadTasks(tasks, into: store, table: table)
+
+		#expect(table.selectedRowIndexes == [97])
+		#expect(table.rows(in: table.visibleRect).contains(97))
+	}
+
+	@Test
 	func `id and urgency fit the rows shown`() async throws {
 		let autosaveName = "test:\(UUID())"
 		defer {
@@ -148,6 +277,16 @@ private let sizedTaskrc = attachedTaskrc("""
 	uda.size.values=S,M,L
 	urgency.user.tag.wide.coefficient=-12345
 	""")
+
+/// The Description column as the rows in view show it.
+@MainActor
+private func descriptions(in table: NSTableView) -> [String?] {
+	let column = table.column(withIdentifier: identifier(.description))
+	return (0 ..< table.numberOfRows).map { row in
+		let cell = table.view(atColumn: column, row: row, makeIfNecessary: false) as? NSTableCellView
+		return cell?.textField?.stringValue
+	}
+}
 
 /// Expects the shown columns to fill the table's width exactly, so there's no gap after the last
 /// and no horizontal scroller.
