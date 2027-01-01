@@ -10,12 +10,12 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 {
 	private let contextFooter = NSStackView()
 	private let contextLabel = truncatingLabel()
-	/// Kept for a project that leaves the sidebar and comes back, such as between Pending and
-	/// Completed, since the outline forgets an item it removes.
+	/// Each project left expanded, in the sidebar or not, since the outline forgets an item it
+	/// removes, such as between Pending and Completed.
 	private var expandedProjects: Set<String> = []
 	/// Set while the outline follows the store, so the changes it makes aren't sent back.
 	private var isFollowingStore = false
-	private let outline = NSOutlineView()
+	private let outline = SidebarOutline()
 	private let store: StoreOf<ReplicaFeature>
 	private var tree = SidebarTree()
 
@@ -222,18 +222,29 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 		return cell
 	}
 
+	/// Also called for each expanded item below the one that collapses, which reopens with it unless
+	/// its children collapse too.
 	func outlineViewItemDidCollapse(_ notification: Notification) {
-		guard case let .project(name)? = expandedNode(in: notification)?.item else {
+		guard
+			let node = expandedNode(in: notification),
+			case let .project(name)? = node.item,
+			outline.isCollapsingChildren || outline.isItemExpanded(outline.parent(forItem: node))
+		else {
 			return
 		}
 		expandedProjects.remove(name)
 	}
 
 	func outlineViewItemDidExpand(_ notification: Notification) {
-		guard case let .project(name)? = expandedNode(in: notification)?.item else {
+		guard let node = expandedNode(in: notification) else {
 			return
 		}
-		expandedProjects.insert(name)
+		if case let .project(name)? = node.item {
+			expandedProjects.insert(name)
+		}
+		for child in tree.children(of: node) where startsExpanded(child) {
+			outline.expandItem(child)
+		}
 	}
 
 	func outlineViewSelectionDidChange(_: Notification) {
@@ -353,6 +364,19 @@ private enum SidebarNode: Hashable {
 		case .projects: String(localized: "Projects")
 		case .tags: String(localized: "Tags")
 		}
+	}
+}
+
+private final class SidebarOutline: NSOutlineView {
+	/// Whether the collapse under way takes in the item's children, as an ⌥-click's does.
+	private(set) var isCollapsingChildren = false
+
+	override func collapseItem(_ item: Any?, collapseChildren: Bool) {
+		isCollapsingChildren = collapseChildren
+		defer {
+			isCollapsingChildren = false
+		}
+		super.collapseItem(item, collapseChildren: collapseChildren)
 	}
 }
 
