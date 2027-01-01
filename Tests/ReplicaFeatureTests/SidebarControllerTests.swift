@@ -138,17 +138,6 @@ private func sidebarTask(_ seed: Int, project: String, tags: [String] = []) -> S
 	)
 }
 
-/// Each row in view as it reads: its title, and its count where it has one.
-@MainActor
-private func titles(in outline: NSOutlineView) -> [String] {
-	(0 ..< outline.numberOfRows).map { row in
-		let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false)
-		return (cell?.subviews ?? [])
-			.compactMap { ($0 as? NSTextField)?.stringValue }
-			.joined(separator: " ")
-	}
-}
-
 /// The struck-through titles in view once `outline` has drawn, since AppKit restyles titles as it
 /// draws them.
 @MainActor
@@ -169,5 +158,16 @@ private func struckThroughTitles(in outline: NSOutlineView) throws -> [DrawnTitl
 			color: attributes[.foregroundColor] as? NSColor,
 			text: label.stringValue,
 		)
+	}
+}
+
+/// Each row in view as it reads: its title, and its count where it has one.
+@MainActor
+private func titles(in outline: NSOutlineView) -> [String] {
+	(0 ..< outline.numberOfRows).map { row in
+		let cell = outline.view(atColumn: 0, row: row, makeIfNecessary: false)
+		return (cell?.subviews ?? [])
+			.compactMap { ($0 as? NSTextField)?.stringValue }
+			.joined(separator: " ")
 	}
 }

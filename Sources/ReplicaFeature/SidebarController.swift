@@ -149,7 +149,7 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 		guard let tag = tag(atRow: row) else {
 			return
 		}
-		let isHidden = tree.counts[.tag(tag)]?.isHidden == true
+		let isHidden = tree.isHidden(.item(.tag(tag)))
 		let item = NSMenuItem(
 			title: isHidden
 				? String(localized: "Show Tasks Tagged “\(tag)”")
@@ -259,6 +259,14 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 		notification.userInfo?[outlineItemKey] as? SidebarNode
 	}
 
+	private func startsExpanded(_ node: SidebarNode) -> Bool {
+		switch node {
+		case let .item(.project(name)): expandedProjects.contains(name)
+		case .item: false
+		case .projects, .tags: true
+		}
+	}
+
 	/// The tag `row` lists, or nil for any other row, or none.
 	private func tag(atRow row: Int) -> String? {
 		guard case let .tag(tag)? = (outline.item(atRow: row) as? SidebarNode)?.item else {
@@ -320,14 +328,6 @@ final class SidebarController: NSViewController, NSGestureRecognizerDelegate, NS
 		)
 		if outline.selectedRowIndexes != rows {
 			outline.selectRowIndexes(rows, byExtendingSelection: false)
-		}
-	}
-
-	private func startsExpanded(_ node: SidebarNode) -> Bool {
-		switch node {
-		case let .item(.project(name)): expandedProjects.contains(name)
-		case .item: false
-		case .projects, .tags: true
 		}
 	}
 }

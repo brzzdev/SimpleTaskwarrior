@@ -432,12 +432,17 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 		}
 	}
 
-	/// Inserts, removes, and moves only the rows that differ in `newRows`.
+	/// Inserts, removes, and moves only the rows that differ in `newRows`, and keeps a selected task
+	/// in view as it moves, except while the new-task row is being typed in.
 	private func updateTableRows(to newRows: [TableRow]) {
 		guard newRows != tableRows else {
 			return
 		}
 		let change = ListChange(from: tableRows, to: newRows)
+		let rowsInView = table.rows(in: table.visibleRect)
+		let selectedInView = table.selectedRowIndexes
+			.first { rowsInView.contains($0) }
+			.map { tableRows[$0] }
 		NSAnimationContext.runAnimationGroup { context in
 			context.duration = 0
 			table.beginUpdates()
@@ -448,6 +453,13 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 			}
 			table.insertRows(at: change.inserted)
 			table.endUpdates()
+		}
+		if
+			newRows.first != .newTask,
+			let selectedInView,
+			let row = newRows.firstIndex(of: selectedInView)
+		{
+			table.scrollRowToVisible(row)
 		}
 	}
 

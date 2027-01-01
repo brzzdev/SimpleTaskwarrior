@@ -73,6 +73,43 @@ struct TaskTableControllerTests {
 	}
 
 	@Test
+	func `a selected task in view stays in view as it moves`() async throws {
+		let autosaveName = "test:\(UUID())"
+		defer {
+			removeAutosave(autosaveName)
+		}
+		var state = ReplicaFeature.State(bookmark: Data())
+		state.isReplicaOpen = true
+		state.sortOrder = [TaskSort(.description)]
+		let (store, table, window) = try await tableLoadingTaskrc(
+			autosaveName: autosaveName,
+			state: state,
+		)
+		defer {
+			withExtendedLifetime(window) {}
+		}
+		// Far more than fit, with equal-length descriptions so they sort by number.
+		var tasks = (101 ... 200).map { storedTask($0, "Task \($0)", workingSetID: $0) }
+		try await loadTasks(tasks, into: store, table: table)
+		table.selectRowIndexes([2], byExtendingSelection: false)
+		await mainQueueCaughtUp()
+
+		table.sortDescriptors = [TaskSort(.description, order: .reverse).descriptor]
+		await mainQueueCaughtUp()
+
+		#expect(table.selectedRowIndexes == [97])
+		#expect(table.rows(in: table.visibleRect).contains(97))
+
+		table.scrollRowToVisible(0)
+		let scrolledAway = table.visibleRect
+		tasks[50] = storedTask(151, "Task 000", workingSetID: 151)
+		try await loadTasks(tasks, into: store, table: table)
+
+		#expect(table.selectedRowIndexes == [96])
+		#expect(table.visibleRect == scrolledAway)
+	}
+
+	@Test
 	func `id and urgency fit the rows shown`() async throws {
 		let autosaveName = "test:\(UUID())"
 		defer {
