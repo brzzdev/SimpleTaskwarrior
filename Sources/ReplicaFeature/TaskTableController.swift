@@ -194,8 +194,8 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 			cell.textField?.stringValue = ""
 			return cell
 		}
-		let storedRow = { [store] in
-			store.rows[id: row.id]
+		let storedRow = { [id = row.id, store] in
+			store.rows[id: id]
 		}
 		switch column {
 		case .age, .due, .id, .project, .scheduled, .tags, .uda, .until, .urgency, .wait:
@@ -439,7 +439,12 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 			return
 		}
 		let change = ListChange(from: tableRows, to: newRows)
-		let rowsInView = table.rows(in: table.visibleRect)
+		var visibleRect = table.visibleRect
+		// The table scrolls under its header.
+		let headerHeight = table.enclosingScrollView?.contentView.contentInsets.top ?? 0
+		visibleRect.origin.y += headerHeight
+		visibleRect.size.height -= headerHeight
+		let rowsInView = table.rows(in: visibleRect)
 		let selectedInView = table.selectedRowIndexes
 			.first { rowsInView.contains($0) }
 			.map { tableRows[$0] }
