@@ -54,6 +54,16 @@ struct TaskTableControllerTests {
 		#expect(table.selectedRowIndexes == [3])
 		#expect(store.selection == [UUID(4)])
 
+		table.sortDescriptors = [TaskSort(.description, order: .reverse).descriptor]
+		await mainQueueCaughtUp()
+		window.layoutIfNeeded()
+
+		#expect(descriptions(in: table) == [
+			"G added", "E kept", "D kept", "C edited, and now active", "A moved",
+		])
+
+		table.sortDescriptors = [TaskSort(.description).descriptor]
+		await mainQueueCaughtUp()
 		store.send(.newTaskButtonTapped)
 		await mainQueueCaughtUp()
 		window.layoutIfNeeded()

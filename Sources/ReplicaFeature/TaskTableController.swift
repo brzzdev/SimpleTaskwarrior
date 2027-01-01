@@ -753,11 +753,14 @@ private final class DescriptionCell: TaskCell {
 	override func configure(_ row: TaskRow) {
 		let count = row.task.annotations.count
 		activeDot.isHidden = row.task.start == nil
-		annotationCount.stringValue = "\(count)"
-		annotations.isHidden = count == 0
-		annotations.setAccessibilityLabel(
-			String(AttributedString(localized: "^[\(count) annotation](inflect: true)").characters),
-		)
+		// Inflecting the label is slow, and `layout` runs this too.
+		if annotationCount.stringValue != "\(count)" {
+			annotationCount.stringValue = "\(count)"
+			annotations.isHidden = count == 0
+			annotations.setAccessibilityLabel(
+				String(AttributedString(localized: "^[\(count) annotation](inflect: true)").characters),
+			)
+		}
 		blocked.isHidden = !row.isBlocked
 		repeats.isHidden = !row.task.isInstance
 		textField?.stringValue = row.task.description
