@@ -55,6 +55,57 @@ struct SidebarControllerTests {
 	}
 
 	@Test
+	func `an expanding project shows each subproject as it was last left`() async throws {
+		let (store, outline, window) = try await sidebar(listing: [
+			sidebarTask(0, project: "Home.Garden.Beds.Roses"),
+			sidebarTask(1, project: "Home.Kitchen.Sink"),
+			sidebarTask(2, project: "Home.Attic", status: "completed"),
+		])
+		defer {
+			withExtendedLifetime(window) {}
+		}
+		func show(_ view: TaskView) async {
+			store.send(.binding(.set(\.sidebarSelection, [.view(view)])))
+			await mainQueueCaughtUp()
+			window.layoutIfNeeded()
+		}
+		func expand(_ title: String) throws -> Any {
+			let row = try #require(titles(in: outline).firstIndex { $0.hasPrefix(title) })
+			let project = try #require(outline.item(atRow: row))
+			outline.expandItem(project)
+			window.layoutIfNeeded()
+			return project
+		}
+		let home = try expand("Home")
+		_ = try expand("Garden")
+		_ = try expand("Beds")
+		try outline.collapseItem(expand("Kitchen"))
+		let leftOpen = ["Home 2", "Garden 1", "Beds 1", "Roses 1", "Kitchen 1"]
+		try #require(titles(in: outline).suffix(5) == leftOpen)
+
+		await show(.completed)
+		try #require(titles(in: outline).suffix(2) == ["Home 1", "Attic 1"])
+		outline.collapseItem(home)
+		await show(.pending)
+		outline.expandItem(home)
+		window.layoutIfNeeded()
+		#expect(titles(in: outline).suffix(5) == leftOpen)
+
+		outline.collapseItem(home)
+		await show(.completed)
+		outline.expandItem(home)
+		await show(.pending)
+		#expect(titles(in: outline).suffix(5) == leftOpen)
+
+		// As an ⌥-click on its disclosure triangle does.
+		outline.collapseItem(home, collapseChildren: true)
+		await show(.completed)
+		outline.expandItem(home)
+		await show(.pending)
+		#expect(titles(in: outline).suffix(3) == ["Home 2", "Garden 1", "Kitchen 1"])
+	}
+
+	@Test
 	func `only a hidden tag is drawn struck through and dimmed`() async throws {
 		var hiddenTask = Models.Task(id: UUID(0), status: .pending, workingSetID: 1)
 		hiddenTask.tags = ["hidden"]
@@ -126,8 +177,13 @@ private func sidebar(
 	return (store, outline, window)
 }
 
-private func sidebarTask(_ seed: Int, project: String, tags: [String] = []) -> StoredTask {
-	var properties = ["description": "Task \(seed)", "project": project, "status": "pending"]
+private func sidebarTask(
+	_ seed: Int,
+	project: String,
+	status: String = "pending",
+	tags: [String] = [],
+) -> StoredTask {
+	var properties = ["description": "Task \(seed)", "project": project, "status": status]
 	for tag in tags {
 		properties["tag_\(tag)"] = ""
 	}
