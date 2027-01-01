@@ -14,6 +14,9 @@ struct SidebarControllerTests {
 			sidebarTask(0, project: "Home.Garden", tags: ["old"]),
 			sidebarTask(1, project: "Work"),
 		])
+		defer {
+			withExtendedLifetime(window) {}
+		}
 		#expect(titles(in: outline) == [
 			"Pending 2", "Waiting 0", "Completed 0", "Deleted 0",
 			"Projects", "Home 1", "Work 1",
