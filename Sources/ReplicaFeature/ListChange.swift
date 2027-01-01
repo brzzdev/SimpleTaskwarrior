@@ -4,9 +4,9 @@ import Foundation
 /// one, then the inserts. Each index is into the list as the step before left it, as `NSTableView`
 /// and `NSOutlineView` take them.
 struct ListChange {
-	private(set) var inserted: IndexSet
+	let inserted: IndexSet
 	private(set) var moved: [(from: Int, to: Int)] = []
-	private(set) var removed: IndexSet
+	let removed: IndexSet
 
 	init<Element: Hashable>(from old: [Element], to new: [Element]) {
 		let oldElements = Set(old)
@@ -18,7 +18,7 @@ struct ListChange {
 		let targets = Dictionary(uniqueKeysWithValues: zip(kept, kept.indices))
 		// Each kept element as the place it belongs in, so the list is done once it counts up from 0.
 		var list = old.compactMap { targets[$0] }
-		let staying = longestIncreasingRun(in: list)
+		let staying = longestIncreasingSubsequence(in: list)
 		// Where the next element goes: right after the one before it.
 		var place = 0
 		for target in kept.indices {
@@ -41,9 +41,9 @@ struct ListChange {
 	}
 }
 
-/// The most of `values`, all distinct, that already count up, whatever lies between them.
-private func longestIncreasingRun(in values: [Int]) -> Set<Int> {
-	// The index of the lowest value a run of each length can end on, shortest first.
+/// The most of `values`, all distinct, that already count up.
+private func longestIncreasingSubsequence(in values: [Int]) -> Set<Int> {
+	// The index of the lowest value a subsequence of each length can end on, shortest first.
 	var ends: [Int] = []
 	var previous: [Int?] = []
 	for (index, value) in values.enumerated() {

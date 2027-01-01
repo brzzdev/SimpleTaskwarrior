@@ -448,6 +448,7 @@ final class TaskTableController: NSViewController, NSMenuDelegate, NSMenuItemVal
 		let rowsInView = table.rows(in: visibleRect)
 		let closesNewTaskRow = tableRows.first == .newTask && newRows.first != .newTask
 		let followed = table.selectedRowIndexes
+			.subtracting(change.removed)
 			.first { closesNewTaskRow || rowsInView.contains($0) }
 			.map { tableRows[$0] }
 		NSAnimationContext.runAnimationGroup { context in

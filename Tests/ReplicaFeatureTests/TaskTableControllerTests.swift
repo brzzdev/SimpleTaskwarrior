@@ -116,6 +116,15 @@ struct TaskTableControllerTests {
 
 		#expect(table.selectedRowIndexes == [96])
 		#expect(table.visibleRect == scrolledAway)
+
+		table.selectRowIndexes([0, 1], byExtendingSelection: false)
+		await mainQueueCaughtUp()
+		tasks.removeLast()
+		tasks[98] = storedTask(199, "Task 001", workingSetID: 199)
+		try await loadTasks(tasks, into: store, table: table)
+
+		#expect(table.selectedRowIndexes == [97])
+		#expect(table.rows(in: table.visibleRect).contains(97))
 	}
 
 	@Test
